@@ -876,3 +876,471 @@
 <script src="script.js"></script>
 </body>
 </html>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QUAKE RESCUE — 72 Seconds</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+<div class="game-shell">
+
+    <!-- ==================================================
+         TOP EMERGENCY HUD
+         ================================================== -->
+
+    <header class="topbar">
+
+        <div class="brand">
+            <div class="brand-mark">+</div>
+
+            <div>
+                <h1>QUAKE RESCUE</h1>
+                <span>72 SECONDS</span>
+            </div>
+        </div>
+
+        <div class="mission-status">
+            <span class="status-dot"></span>
+            <span id="missionStatus">EMERGENCY ACTIVE</span>
+        </div>
+
+        <div class="top-stats">
+
+            <div class="top-stat">
+                <small>LEVEL</small>
+                <strong id="levelDisplay">01</strong>
+            </div>
+
+            <div class="top-stat">
+                <small>MISSION</small>
+                <strong id="missionDisplay">SEARCH</strong>
+            </div>
+
+            <div class="top-stat timer-stat">
+                <small>TIME</small>
+                <strong id="timerDisplay">72</strong>
+            </div>
+
+            <div class="top-stat">
+                <small>SCORE</small>
+                <strong id="scoreDisplay">0000</strong>
+            </div>
+
+        </div>
+    </header>
+
+
+    <!-- ==================================================
+         MAIN LAYOUT
+         ================================================== -->
+
+    <main class="main-layout">
+
+        <!-- LEFT HUD -->
+        <aside class="left-hud">
+
+            <section class="panel officer-panel">
+
+                <div class="panel-heading">
+                    <span class="panel-icon">◉</span>
+                    <h2>PLAYER STATUS</h2>
+                </div>
+
+                <div class="officer-card">
+
+                    <div class="officer-avatar">
+                        <span>+</span>
+                    </div>
+
+                    <div>
+                        <strong>RESCUE OFFICER</strong>
+                        <small>UNIT 04 / FIELD RESPONSE</small>
+                    </div>
+
+                </div>
+
+                <div class="status-row">
+                    <span>HEALTH</span>
+                    <strong id="healthValue">100%</strong>
+                </div>
+
+                <div class="meter">
+                    <div
+                        class="meter-fill health-fill"
+                        id="healthFill">
+                    </div>
+                </div>
+
+                <div class="status-row stability-row">
+                    <span>STABILITY</span>
+                    <strong id="stabilityValue">92%</strong>
+                </div>
+
+                <div class="meter">
+                    <div
+                        class="meter-fill stability-fill"
+                        id="stabilityFill">
+                    </div>
+                </div>
+
+            </section>
+
+
+            <section class="panel equipment-panel">
+
+                <div class="panel-heading">
+                    <span class="panel-icon">◆</span>
+                    <h2>EQUIPMENT</h2>
+                </div>
+
+                <div class="equipment-grid">
+
+                    <div class="equipment-item">
+                        <span class="equipment-icon">◉</span>
+                        <span>RADIO</span>
+                        <b>ON</b>
+                    </div>
+
+                    <div class="equipment-item">
+                        <span class="equipment-icon">◈</span>
+                        <span>LIGHT</span>
+                        <b>ON</b>
+                    </div>
+
+                    <div class="equipment-item">
+                        <span class="equipment-icon">▣</span>
+                        <span>HELMET</span>
+                        <b>SAFE</b>
+                    </div>
+
+                    <div class="equipment-item">
+                        <span class="equipment-icon">+</span>
+                        <span>MED KIT</span>
+                        <b>READY</b>
+                    </div>
+
+                </div>
+
+            </section>
+
+        </aside>
+
+
+        <!-- GAME -->
+        <section class="game-section">
+
+            <div class="mission-strip">
+
+                <div>
+                    <span>ACTIVE MISSION</span>
+                    <strong id="objectiveState">
+                        LOCATE SURVIVORS
+                    </strong>
+                </div>
+
+                <div class="building-status">
+                    <span class="signal-light"></span>
+                    BUILDING ZONE 04
+                </div>
+
+            </div>
+
+
+            <div class="canvas-frame">
+
+                <canvas
+                    id="gameCanvas"
+                    width="1100"
+                    height="680">
+                </canvas>
+
+
+                <!-- TITLE SCREEN -->
+
+                <div
+                    class="title-overlay"
+                    id="titleOverlay">
+
+                    <div class="title-card">
+
+                        <div class="hazard-line"></div>
+
+                        <div class="title-icon">+</div>
+
+                        <h2>QUAKE RESCUE</h2>
+
+                        <p>72 SECONDS</p>
+
+                        <div class="briefing">
+
+                            <span>
+                                EMERGENCY RESPONSE PROTOCOL
+                            </span>
+
+                            <small>
+                                Enter the damaged structure,
+                                search the building and locate
+                                survivors before the response
+                                window closes.
+                            </small>
+
+                        </div>
+
+                        <button id="startButton">
+                            START MISSION
+                        </button>
+
+                    </div>
+
+                </div>
+
+
+                <!-- MISSION MESSAGE -->
+
+                <div
+                    class="message-overlay hidden"
+                    id="messageOverlay">
+
+                    <div class="message-card">
+
+                        <div
+                            class="message-icon"
+                            id="messageIcon">
+                            !
+                        </div>
+
+                        <h2 id="messageTitle">
+                            MISSION COMPLETE
+                        </h2>
+
+                        <p id="messageText"></p>
+
+                        <button id="restartButton">
+                            RESTART MISSION
+                        </button>
+
+                    </div>
+
+                </div>
+
+                <!-- DETECTION ALERT -->
+
+                <div
+                    class="detection-alert hidden"
+                    id="detectionAlert">
+
+                    <span class="detection-pulse"></span>
+
+                    <div>
+                        <strong>SURVIVOR DETECTED</strong>
+                        <small id="detectionDetails">
+                            SIGNAL ACQUIRED
+                        </small>
+                    </div>
+
+                </div>
+
+            </div>
+
+
+            <!-- BOTTOM HUD -->
+
+            <div class="bottom-hud">
+
+                <div class="objective-box">
+
+                    <span class="bottom-label">
+                        CURRENT OBJECTIVE
+                    </span>
+
+                    <strong id="bottomObjective">
+                        SEARCH BUILDING FOR SURVIVORS
+                    </strong>
+
+                </div>
+
+                <div class="controls-box">
+
+                    <span class="bottom-label">
+                        CONTROLS
+                    </span>
+
+                    <div class="control-list">
+
+                        <div>
+                            <span class="key">W</span>
+                            <span class="key">A</span>
+                            <span class="key">S</span>
+                            <span class="key">D</span>
+                            MOVE
+                        </div>
+
+                        <div>
+                            <span class="key wide">
+                                ↑ ↓ ← →
+                            </span>
+                            ALTERNATIVE
+                        </div>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        </section>
+
+
+        <!-- RIGHT HUD -->
+        <aside class="right-hud">
+
+            <section class="panel survivor-panel">
+
+                <div class="panel-heading">
+
+                    <span class="panel-icon">♥</span>
+
+                    <h2>SURVIVOR STATUS</h2>
+
+                </div>
+
+
+                <div class="survivor-summary">
+
+                    <div class="survivor-stat">
+                        <small>FOUND</small>
+                        <strong id="foundDisplay">0</strong>
+                    </div>
+
+                    <div class="survivor-stat">
+                        <small>RESCUED</small>
+                        <strong id="rescuedDisplay">0</strong>
+                    </div>
+
+                    <div class="survivor-stat">
+                        <small>REMAINING</small>
+                        <strong id="remainingDisplay">3</strong>
+                    </div>
+
+                </div>
+
+
+                <div class="survivor-list">
+
+                    <div class="survivor-row" id="survivorRow1">
+                        <span class="survivor-id">S-01</span>
+                        <span class="survivor-state">
+                            SEARCHING
+                        </span>
+                    </div>
+
+                    <div class="survivor-row" id="survivorRow2">
+                        <span class="survivor-id">S-02</span>
+                        <span class="survivor-state">
+                            SEARCHING
+                        </span>
+                    </div>
+
+                    <div class="survivor-row" id="survivorRow3">
+                        <span class="survivor-id">S-03</span>
+                        <span class="survivor-state">
+                            SEARCHING
+                        </span>
+                    </div>
+
+                </div>
+
+            </section>
+
+
+            <!-- COMMUNICATION -->
+
+            <section class="panel communication-panel">
+
+                <div class="panel-heading">
+
+                    <span class="panel-icon">⌁</span>
+
+                    <h2>EMERGENCY COMMS</h2>
+
+                </div>
+
+
+                <div class="communication-feed"
+                     id="communicationFeed">
+
+                    <div class="comm-message">
+                        <span class="comm-time">00:00</span>
+                        <span>
+                            BUILDING INSTABILITY: LOW
+                        </span>
+                    </div>
+
+                    <div class="comm-message">
+                        <span class="comm-time">00:02</span>
+                        <span>
+                            SEARCH AREA A
+                        </span>
+                    </div>
+
+                    <div class="comm-message warning">
+                        <span class="comm-time">00:05</span>
+                        <span>
+                            SURVIVORS DETECTION SYSTEM ONLINE
+                        </span>
+                    </div>
+
+                </div>
+
+            </section>
+
+
+            <!-- WARNING -->
+
+            <section class="panel warning-panel">
+
+                <div class="warning-indicator">
+                    <span class="warning-pulse"></span>
+
+                    <div>
+                        <strong>STRUCTURAL WARNING</strong>
+                        <small id="warningText">
+                            MONITOR DAMAGE
+                        </small>
+                    </div>
+                </div>
+
+            </section>
+
+        </aside>
+
+    </main>
+
+
+    <footer>
+
+        <span>
+            QUAKE RESPONSE UNIT
+        </span>
+
+        <span>
+            INTERNAL SEARCH / LEVEL 01
+        </span>
+
+        <span>
+            PHASE 07 / SURVIVOR DETECTION
+        </span>
+
+    </footer>
+
+</div>
+
+<script src="script.js"></script>
+
+</body>
+</html>

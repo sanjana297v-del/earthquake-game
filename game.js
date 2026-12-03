@@ -7215,3 +7215,4067 @@ function init() {
 }
 
 init();
+"use strict";
+
+/* =========================================================
+   QUAKE RESCUE
+   PHASE 5 + PHASE 6 + PHASE 7
+   ========================================================= */
+
+const canvas =
+    document.getElementById("gameCanvas");
+
+const ctx =
+    canvas.getContext("2d");
+
+const WORLD = {
+    width: 1100,
+    height: 680
+};
+
+const PLAYER_SPEED = 185;
+const PLAYER_RADIUS = 15;
+
+const keys = {};
+
+let gameState = "title";
+
+let lastTime = 0;
+
+let gameTime = 72;
+
+let score = 0;
+
+let survivorsFound = 0;
+
+let survivorsRescued = 0;
+
+let currentDetection = null;
+
+let communicationTimer = 0;
+
+let dustParticles = [];
+
+let emergencyLights = [];
+
+const obstacles = [];
+
+
+/* =========================================================
+   BASIC UTILITIES
+   ========================================================= */
+
+function clamp(
+    value,
+    min,
+    max
+) {
+    return Math.max(
+        min,
+        Math.min(max, value)
+    );
+}
+
+
+function distance(
+    x1,
+    y1,
+    x2,
+    y2
+) {
+    return Math.hypot(
+        x2 - x1,
+        y2 - y1
+    );
+}
+
+
+function rectsOverlap(a, b) {
+
+    return (
+        a.x < b.x + b.width &&
+        a.x + a.width > b.x &&
+        a.y < b.y + b.height &&
+        a.y + a.height > b.y
+    );
+}
+
+
+function circleRectOverlap(
+    circle,
+    rect
+) {
+
+    const closestX =
+        clamp(
+            circle.x,
+            rect.x,
+            rect.x + rect.width
+        );
+
+    const closestY =
+        clamp(
+            circle.y,
+            rect.y,
+            rect.y + rect.height
+        );
+
+    const dx =
+        circle.x - closestX;
+
+    const dy =
+        circle.y - closestY;
+
+    return (
+        dx * dx +
+        dy * dy
+    ) <
+    circle.radius *
+    circle.radius;
+}
+
+
+/* =========================================================
+   OBSTACLE CLASS
+   ========================================================= */
+
+class Obstacle {
+
+    constructor(
+        x,
+        y,
+        width,
+        height,
+        type = "wall",
+        options = {}
+    ) {
+
+        this.x = x;
+        this.y = y;
+
+        this.width = width;
+        this.height = height;
+
+        this.type = type;
+
+        this.solid =
+            options.solid !== false;
+
+        this.blocked =
+            options.blocked !== false;
+
+        this.label =
+            options.label || "";
+    }
+
+
+    get rect() {
+
+        return {
+            x: this.x,
+            y: this.y,
+
+            width: this.width,
+            height: this.height
+        };
+    }
+
+
+    intersectsRect(rect) {
+
+        return rectsOverlap(
+            this.rect,
+            rect
+        );
+    }
+
+
+    intersectsCircle(circle) {
+
+        return circleRectOverlap(
+            circle,
+            this.rect
+        );
+    }
+
+
+    draw() {
+
+        switch (this.type) {
+
+            case "wall":
+                drawWall(this);
+                break;
+
+            case "debris":
+                drawDebris(this);
+                break;
+
+            case "furniture":
+                drawFurniture(this);
+                break;
+
+            case "door":
+                drawDoor(this);
+                break;
+
+            case "blockedDoor":
+                drawBlockedDoor(this);
+                break;
+        }
+    }
+}
+
+
+function addObstacle(
+    x,
+    y,
+    width,
+    height,
+    type = "wall",
+    options = {}
+) {
+
+    obstacles.push(
+        new Obstacle(
+            x,
+            y,
+            width,
+            height,
+            type,
+            options
+        )
+    );
+}
+
+
+/* =========================================================
+   BUILDING MAP
+   ========================================================= */
+
+function buildMap() {
+
+    obstacles.length = 0;
+
+
+    /* OUTER WALL */
+
+    addObstacle(
+        40,
+        45,
+        1020,
+        20
+    );
+
+    addObstacle(
+        40,
+        615,
+        1020,
+        20
+    );
+
+    addObstacle(
+        40,
+        45,
+        20,
+        590
+    );
+
+    addObstacle(
+        1040,
+        45,
+        20,
+        590
+    );
+
+
+    /* ENTRANCE */
+
+    addObstacle(
+        40,
+        185,
+        20,
+        100
+    );
+
+
+    /* ROOM A */
+
+    addObstacle(
+        330,
+        65,
+        20,
+        170
+    );
+
+    addObstacle(
+        330,
+        300,
+        20,
+        160
+    );
+
+    addObstacle(
+        60,
+        300,
+        170,
+        20
+    );
+
+
+    /* ROOM B */
+
+    addObstacle(
+        350,
+        65,
+        330,
+        20
+    );
+
+    addObstacle(
+        680,
+        65,
+        20,
+        190
+    );
+
+    addObstacle(
+        680,
+        320,
+        20,
+        140
+    );
+
+
+    /* ROOM C */
+
+    addObstacle(
+        700,
+        320,
+        340,
+        20
+    );
+
+
+    /* STORAGE */
+
+    addObstacle(
+        820,
+        65,
+        20,
+        170
+    );
+
+    addObstacle(
+        820,
+        255,
+        220,
+        20
+    );
+
+    addObstacle(
+        820,
+        275,
+        20,
+        45
+    );
+
+
+    /* LOWER HALL */
+
+    addObstacle(
+        350,
+        460,
+        250,
+        20
+    );
+
+    addObstacle(
+        700,
+        460,
+        340,
+        20
+    );
+
+
+    /* DOORS */
+
+    addObstacle(
+        330,
+        235,
+        20,
+        65,
+        "door",
+        {
+            label:
+                "ROOM A DOOR"
+        }
+    );
+
+    addObstacle(
+        680,
+        255,
+        20,
+        65,
+        "door",
+        {
+            label:
+                "ROOM B DOOR"
+        }
+    );
+
+
+    /* BLOCKED DOOR */
+
+    addObstacle(
+        820,
+        235,
+        20,
+        40,
+        "blockedDoor",
+        {
+            label:
+                "BLOCKED STORAGE DOOR"
+        }
+    );
+
+
+    /* EMERGENCY EXIT */
+
+    addObstacle(
+        1000,
+        540,
+        40,
+        75,
+        "door",
+        {
+            label:
+                "EMERGENCY EXIT"
+        }
+    );
+
+
+    /* DEBRIS */
+
+    addObstacle(
+        250,
+        140,
+        48,
+        37,
+        "debris"
+    );
+
+    addObstacle(
+        390,
+        145,
+        55,
+        32,
+        "debris"
+    );
+
+    addObstacle(
+        530,
+        105,
+        47,
+        35,
+        "debris"
+    );
+
+    addObstacle(
+        455,
+        360,
+        62,
+        38,
+        "debris"
+    );
+
+    addObstacle(
+        750,
+        385,
+        55,
+        43,
+        "debris"
+    );
+
+    addObstacle(
+        870,
+        510,
+        67,
+        42,
+        "debris"
+    );
+
+
+    /* FURNITURE */
+
+    addObstacle(
+        115,
+        350,
+        65,
+        32,
+        "furniture"
+    );
+
+    addObstacle(
+        205,
+        370,
+        48,
+        48,
+        "furniture"
+    );
+
+    addObstacle(
+        405,
+        205,
+        58,
+        30,
+        "furniture"
+    );
+
+    addObstacle(
+        510,
+        210,
+        45,
+        55,
+        "furniture"
+    );
+
+    addObstacle(
+        735,
+        115,
+        55,
+        31,
+        "furniture"
+    );
+
+    addObstacle(
+        875,
+        105,
+        58,
+        35,
+        "furniture"
+    );
+
+    addObstacle(
+        720,
+        510,
+        64,
+        35,
+        "furniture"
+    );
+
+    addObstacle(
+        805,
+        505,
+        48,
+        52,
+        "furniture"
+    );
+
+
+    /* SMALL DEBRIS */
+
+    addObstacle(
+        285,
+        405,
+        28,
+        24,
+        "debris"
+    );
+
+    addObstacle(
+        580,
+        505,
+        31,
+        26,
+        "debris"
+    );
+
+    addObstacle(
+        945,
+        365,
+        36,
+        25,
+        "debris"
+    );
+}
+
+
+/* =========================================================
+   PLAYER
+   ========================================================= */
+
+const player = {
+
+    x: 120,
+    y: 230,
+
+    width: 28,
+    height: 34,
+
+    speed:
+        PLAYER_SPEED,
+
+    vx: 0,
+    vy: 0,
+
+    facing: "down",
+
+    moving: false,
+
+    walkTime: 0,
+
+    breathTime: 0,
+
+    flashlightAngle: 0,
+
+    interactionRadius: 55
+};
+
+
+function playerRectAt(
+    x,
+    y
+) {
+
+    return {
+
+        x:
+            x -
+            player.width / 2,
+
+        y:
+            y -
+            player.height / 2,
+
+        width:
+            player.width,
+
+        height:
+            player.height
+    };
+}
+
+
+/* =========================================================
+   COLLISION SYSTEM
+   ========================================================= */
+
+function getCollidingObstacles(
+    rect
+) {
+
+    return obstacles.filter(
+        obstacle =>
+            obstacle.solid &&
+            obstacle.blocked &&
+            obstacle.intersectsRect(
+                rect
+            )
+    );
+}
+
+
+function getCircleCollisions(
+    circle
+) {
+
+    return obstacles.filter(
+        obstacle =>
+            obstacle.solid &&
+            obstacle.blocked &&
+            obstacle.intersectsCircle(
+                circle
+            )
+    );
+}
+
+
+function resolveHorizontalMovement(
+    dx
+) {
+
+    if (dx === 0) {
+        return;
+    }
+
+    const proposedX =
+        player.x + dx;
+
+    const rect =
+        playerRectAt(
+            proposedX,
+            player.y
+        );
+
+    const collisions =
+        getCollidingObstacles(
+            rect
+        );
+
+    if (
+        collisions.length === 0
+    ) {
+
+        player.x =
+            proposedX;
+
+        return;
+    }
+
+    if (dx > 0) {
+
+        let nearest =
+            Infinity;
+
+        collisions.forEach(
+            obstacle => {
+
+                const stop =
+                    obstacle.x -
+                    player.width /
+                    2;
+
+                nearest =
+                    Math.min(
+                        nearest,
+                        stop
+                    );
+            }
+        );
+
+        player.x =
+            Math.min(
+                proposedX,
+                nearest
+            );
+
+    } else {
+
+        let nearest =
+            -Infinity;
+
+        collisions.forEach(
+            obstacle => {
+
+                const stop =
+                    obstacle.x +
+                    obstacle.width +
+                    player.width /
+                    2;
+
+                nearest =
+                    Math.max(
+                        nearest,
+                        stop
+                    );
+            }
+        );
+
+        player.x =
+            Math.max(
+                proposedX,
+                nearest
+            );
+    }
+}
+
+
+function resolveVerticalMovement(
+    dy
+) {
+
+    if (dy === 0) {
+        return;
+    }
+
+    const proposedY =
+        player.y + dy;
+
+    const rect =
+        playerRectAt(
+            player.x,
+            proposedY
+        );
+
+    const collisions =
+        getCollidingObstacles(
+            rect
+        );
+
+    if (
+        collisions.length === 0
+    ) {
+
+        player.y =
+            proposedY;
+
+        return;
+    }
+
+    if (dy > 0) {
+
+        let nearest =
+            Infinity;
+
+        collisions.forEach(
+            obstacle => {
+
+                const stop =
+                    obstacle.y -
+                    player.height /
+                    2;
+
+                nearest =
+                    Math.min(
+                        nearest,
+                        stop
+                    );
+            }
+        );
+
+        player.y =
+            Math.min(
+                proposedY,
+                nearest
+            );
+
+    } else {
+
+        let nearest =
+            -Infinity;
+
+        collisions.forEach(
+            obstacle => {
+
+                const stop =
+                    obstacle.y +
+                    obstacle.height +
+                    player.height /
+                    2;
+
+                nearest =
+                    Math.max(
+                        nearest,
+                        stop
+                    );
+            }
+        );
+
+        player.y =
+            Math.max(
+                proposedY,
+                nearest
+            );
+    }
+}
+
+
+function resolveEmbeddedPlayer() {
+
+    const rect =
+        playerRectAt(
+            player.x,
+            player.y
+        );
+
+    const collisions =
+        getCollidingObstacles(
+            rect
+        );
+
+    collisions.forEach(
+        obstacle => {
+
+            const left =
+                Math.abs(
+                    player.x -
+                    obstacle.x
+                );
+
+            const right =
+                Math.abs(
+                    obstacle.x +
+                    obstacle.width -
+                    player.x
+                );
+
+            const top =
+                Math.abs(
+                    player.y -
+                    obstacle.y
+                );
+
+            const bottom =
+                Math.abs(
+                    obstacle.y +
+                    obstacle.height -
+                    player.y
+                );
+
+            const smallest =
+                Math.min(
+                    left,
+                    right,
+                    top,
+                    bottom
+                );
+
+            if (
+                smallest === left
+            ) {
+
+                player.x =
+                    obstacle.x -
+                    player.width /
+                    2 -
+                    0.5;
+
+            } else if (
+                smallest === right
+            ) {
+
+                player.x =
+                    obstacle.x +
+                    obstacle.width +
+                    player.width /
+                    2 +
+                    0.5;
+
+            } else if (
+                smallest === top
+            ) {
+
+                player.y =
+                    obstacle.y -
+                    player.height /
+                    2 -
+                    0.5;
+
+            } else {
+
+                player.y =
+                    obstacle.y +
+                    obstacle.height +
+                    player.height /
+                    2 +
+                    0.5;
+            }
+        }
+    );
+}
+
+
+function movePlayerWithCollision(
+    dx,
+    dy
+) {
+
+    resolveHorizontalMovement(
+        dx
+    );
+
+    resolveVerticalMovement(
+        dy
+    );
+
+    resolveEmbeddedPlayer();
+
+    player.x =
+        clamp(
+            player.x,
+            player.width / 2 + 60,
+            WORLD.width -
+                player.width / 2 -
+                60
+        );
+
+    player.y =
+        clamp(
+            player.y,
+            player.height / 2 + 65,
+            WORLD.height -
+                player.height / 2 -
+                65
+        );
+}
+
+
+/* =========================================================
+   INPUT
+   ========================================================= */
+
+window.addEventListener(
+    "keydown",
+    event => {
+
+        const key =
+            event.key.toLowerCase();
+
+        keys[key] = true;
+
+        if (
+            [
+                "arrowup",
+                "arrowdown",
+                "arrowleft",
+                "arrowright",
+                " "
+            ].includes(key)
+        ) {
+            event.preventDefault();
+        }
+    }
+);
+
+
+window.addEventListener(
+    "keyup",
+    event => {
+
+        keys[
+            event.key.toLowerCase()
+        ] = false;
+    }
+);
+
+
+/* =========================================================
+   PLAYER UPDATE
+   ========================================================= */
+
+function updatePlayer(
+    dt
+) {
+
+    let horizontal = 0;
+    let vertical = 0;
+
+    if (
+        keys["w"] ||
+        keys["arrowup"]
+    ) {
+        vertical--;
+    }
+
+    if (
+        keys["s"] ||
+        keys["arrowdown"]
+    ) {
+        vertical++;
+    }
+
+    if (
+        keys["a"] ||
+        keys["arrowleft"]
+    ) {
+        horizontal--;
+    }
+
+    if (
+        keys["d"] ||
+        keys["arrowright"]
+    ) {
+        horizontal++;
+    }
+
+    const length =
+        Math.hypot(
+            horizontal,
+            vertical
+        );
+
+    if (
+        length > 0
+    ) {
+
+        horizontal /=
+            length;
+
+        vertical /=
+            length;
+
+        player.vx =
+            horizontal *
+            player.speed;
+
+        player.vy =
+            vertical *
+            player.speed;
+
+        player.moving =
+            true;
+
+        player.walkTime +=
+            dt * 9;
+
+        if (
+            Math.abs(horizontal) >
+            Math.abs(vertical)
+        ) {
+
+            player.facing =
+                horizontal > 0
+                    ? "right"
+                    : "left";
+
+        } else {
+
+            player.facing =
+                vertical > 0
+                    ? "down"
+                    : "up";
+        }
+
+        movePlayerWithCollision(
+            player.vx * dt,
+            player.vy * dt
+        );
+
+    } else {
+
+        player.vx = 0;
+        player.vy = 0;
+
+        player.moving =
+            false;
+    }
+
+    /*
+     * Breathing animation continues
+     * even while standing still.
+     */
+
+    player.breathTime +=
+        dt * 2.2;
+
+    /*
+     * Slight flashlight movement.
+     */
+
+    if (
+        player.moving
+    ) {
+
+        player.flashlightAngle =
+            Math.sin(
+                player.walkTime *
+                0.55
+            ) *
+            0.045;
+
+    } else {
+
+        player.flashlightAngle =
+            Math.sin(
+                player.breathTime
+            ) *
+            0.018;
+    }
+}
+
+
+/* =========================================================
+   SURVIVOR SYSTEM
+   ========================================================= */
+
+const survivors = [
+
+    {
+        id: "S-01",
+
+        x: 165,
+        y: 235,
+
+        radius: 45,
+
+        detected: false,
+
+        rescued: false,
+
+        hidden: false,
+
+        cover: null,
+
+        colorSeed: 0
+    },
+
+    {
+        id: "S-02",
+
+        x: 465,
+        y: 275,
+
+        radius: 48,
+
+        detected: false,
+
+        rescued: false,
+
+        hidden: true,
+
+        cover: {
+            x: 405,
+            y: 205,
+            width: 58,
+            height: 30
+        },
+
+        colorSeed: 1
+    },
+
+    {
+        id: "S-03",
+
+        x: 890,
+        y: 420,
+
+        radius: 50,
+
+        detected: false,
+
+        rescued: false,
+
+        hidden: true,
+
+        cover: {
+            x: 870,
+            y: 390,
+            width: 67,
+            height: 42
+        },
+
+        colorSeed: 2
+    }
+];
+
+
+function getNearestUndetectedSurvivor() {
+
+    let nearest =
+        null;
+
+    let nearestDistance =
+        Infinity;
+
+    survivors.forEach(
+        survivor => {
+
+            if (
+                survivor.detected ||
+                survivor.rescued
+            ) {
+                return;
+            }
+
+            const d =
+                distance(
+                    player.x,
+                    player.y,
+                    survivor.x,
+                    survivor.y
+                );
+
+            if (
+                d <=
+                survivor.radius
+            ) {
+
+                if (
+                    d <
+                    nearestDistance
+                ) {
+
+                    nearest =
+                        survivor;
+
+                    nearestDistance =
+                        d;
+                }
+            }
+        }
+    );
+
+    return nearest;
+}
+
+
+function updateSurvivors() {
+
+    const survivor =
+        getNearestUndetectedSurvivor();
+
+    if (
+        survivor
+    ) {
+
+        if (
+            !survivor.detected
+        ) {
+
+            survivor.detected =
+                true;
+
+            survivorsFound++;
+
+            score += 100;
+
+            currentDetection =
+                survivor;
+
+            showDetectionAlert(
+                survivor
+            );
+
+            addCommunicationMessage(
+                `${survivor.id} SIGNAL ACQUIRED`,
+                true
+            );
+        }
+
+    } else {
+
+        currentDetection =
+            null;
+    }
+
+    updateSurvivorHUD();
+}
+
+
+function updateSurvivorHUD() {
+
+    const found =
+        document.getElementById(
+            "foundDisplay"
+        );
+
+    const rescued =
+        document.getElementById(
+            "rescuedDisplay"
+        );
+
+    const remaining =
+        document.getElementById(
+            "remainingDisplay"
+        );
+
+    found.textContent =
+        survivorsFound;
+
+    rescued.textContent =
+        survivorsRescued;
+
+    remaining.textContent =
+        survivors.length -
+        survivorsRescued;
+
+
+    survivors.forEach(
+        survivor => {
+
+            const row =
+                document.getElementById(
+                    "survivorRow" +
+                    survivor.id.slice(2)
+                );
+
+            if (!row) {
+                return;
+            }
+
+            const state =
+                row.querySelector(
+                    ".survivor-state"
+                );
+
+            row.classList.remove(
+                "detected"
+            );
+
+            if (
+                survivor.rescued
+            ) {
+
+                state.textContent =
+                    "RESCUED";
+
+                state.style.color =
+                    "#61dc87";
+
+            } else if (
+                survivor.detected
+            ) {
+
+                row.classList.add(
+                    "detected"
+                );
+
+                state.textContent =
+                    "DETECTED";
+
+                state.style.color =
+                    "#ff9e3d";
+
+            } else {
+
+                state.textContent =
+                    "SEARCHING";
+
+                state.style.color =
+                    "";
+            }
+        }
+    );
+}
+
+
+/* =========================================================
+   DETECTION ALERT
+   ========================================================= */
+
+function showDetectionAlert(
+    survivor
+) {
+
+    const alert =
+        document.getElementById(
+            "detectionAlert"
+        );
+
+    const details =
+        document.getElementById(
+            "detectionDetails"
+        );
+
+    details.textContent =
+        `${survivor.id} / SIGNAL WITHIN RANGE`;
+
+    alert.classList.remove(
+        "hidden"
+    );
+
+    clearTimeout(
+        showDetectionAlert.timeout
+    );
+
+    showDetectionAlert.timeout =
+        setTimeout(
+            () => {
+
+                alert.classList.add(
+                    "hidden"
+                );
+
+            },
+            3200
+        );
+}
+
+
+/* =========================================================
+   DRAW SURVIVORS
+   ========================================================= */
+
+function drawSurvivors() {
+
+    survivors.forEach(
+        survivor => {
+
+            if (
+                survivor.rescued
+            ) {
+                return;
+            }
+
+            const pulse =
+                1 +
+                Math.sin(
+                    performance.now() *
+                    0.006 +
+                    survivor.x
+                ) *
+                0.12;
+
+            /*
+             * Detection radius.
+             */
+
+            if (
+                survivor.detected
+            ) {
+
+                ctx.save();
+
+                ctx.strokeStyle =
+                    "rgba(255, 166, 65, 0.14)";
+
+                ctx.lineWidth = 1;
+
+                ctx.beginPath();
+
+                ctx.arc(
+                    survivor.x,
+                    survivor.y,
+                    survivor.radius,
+                    0,
+                    Math.PI * 2
+                );
+
+                ctx.stroke();
+
+                ctx.restore();
+            }
+
+
+            /*
+             * Hidden survivor:
+             * draw partly behind cover.
+             */
+
+            drawSurvivorCharacter(
+                survivor
+            );
+
+
+            /*
+             * Detection marker.
+             */
+
+            if (
+                survivor.detected
+            ) {
+
+                const markerY =
+                    survivor.y -
+                    35;
+
+                ctx.save();
+
+                ctx.strokeStyle =
+                    "#ffb052";
+
+                ctx.fillStyle =
+                    "rgba(255,158,61,0.14)";
+
+                ctx.lineWidth = 1.5;
+
+                ctx.beginPath();
+
+                ctx.arc(
+                    survivor.x,
+                    markerY,
+                    7 * pulse,
+                    0,
+                    Math.PI * 2
+                );
+
+                ctx.fill();
+
+                ctx.stroke();
+
+                ctx.beginPath();
+
+                ctx.moveTo(
+                    survivor.x,
+                    markerY + 7
+                );
+
+                ctx.lineTo(
+                    survivor.x,
+                    survivor.y - 22
+                );
+
+                ctx.stroke();
+
+                ctx.restore();
+            }
+        }
+    );
+}
+
+
+function drawSurvivorCharacter(
+    survivor
+) {
+
+    const x =
+        survivor.x;
+
+    const y =
+        survivor.y;
+
+    const bob =
+        Math.sin(
+            performance.now() *
+            0.004 +
+            survivor.x
+        ) *
+        0.7;
+
+    ctx.save();
+
+
+    /*
+     * Survivor signal glow.
+     */
+
+    if (
+        survivor.detected
+    ) {
+
+        const glow =
+            ctx.createRadialGradient(
+                x,
+                y,
+                2,
+                x,
+                y,
+                36
+            );
+
+        glow.addColorStop(
+            0,
+            "rgba(255,170,75,0.15)"
+        );
+
+        glow.addColorStop(
+            1,
+            "rgba(255,170,75,0)"
+        );
+
+        ctx.fillStyle =
+            glow;
+
+        ctx.beginPath();
+
+        ctx.arc(
+            x,
+            y,
+            36,
+            0,
+            Math.PI * 2
+        );
+
+        ctx.fill();
+    }
+
+
+    /*
+     * Shadow.
+     */
+
+    ctx.fillStyle =
+        "rgba(0,0,0,0.38)";
+
+    ctx.beginPath();
+
+    ctx.ellipse(
+        x,
+        y + 14,
+        11,
+        5,
+        0,
+        0,
+        Math.PI * 2
+    );
+
+    ctx.fill();
+
+
+    /*
+     * Body.
+     */
+
+    ctx.fillStyle =
+        survivor.colorSeed === 0
+            ? "#4b6472"
+            : survivor.colorSeed === 1
+                ? "#6b554d"
+                : "#4f6958";
+
+    ctx.fillRect(
+        x - 8,
+        y - 5 + bob,
+        16,
+        18
+    );
+
+
+    /*
+     * Head.
+     */
+
+    ctx.fillStyle =
+        survivor.colorSeed === 0
+            ? "#c78e6c"
+            : survivor.colorSeed === 1
+                ? "#b97d61"
+                : "#c08a69";
+
+    ctx.beginPath();
+
+    ctx.arc(
+        x,
+        y - 11 + bob,
+        6,
+        0,
+        Math.PI * 2
+    );
+
+    ctx.fill();
+
+
+    /*
+     * Hair.
+     */
+
+    ctx.fillStyle =
+        "#242426";
+
+    ctx.beginPath();
+
+    ctx.arc(
+        x,
+        y - 13 + bob,
+        6,
+        Math.PI,
+        Math.PI * 2
+    );
+
+    ctx.fill();
+
+
+    /*
+     * Arms.
+     */
+
+    ctx.strokeStyle =
+        "#b67e64";
+
+    ctx.lineWidth = 3;
+
+    ctx.beginPath();
+
+    ctx.moveTo(
+        x - 8,
+        y - 2 + bob
+    );
+
+    ctx.lineTo(
+        x - 13,
+        y + 6 + bob
+    );
+
+    ctx.moveTo(
+        x + 8,
+        y - 2 + bob
+    );
+
+    ctx.lineTo(
+        x + 13,
+        y + 6 + bob
+    );
+
+    ctx.stroke();
+
+
+    /*
+     * Cover overlay:
+     * furniture/debris hides part of survivor.
+     */
+
+    if (
+        survivor.hidden &&
+        survivor.cover
+    ) {
+
+        ctx.fillStyle =
+            "rgba(10,14,16,0.35)";
+
+        ctx.fillRect(
+            survivor.cover.x,
+            survivor.cover.y,
+            survivor.cover.width,
+            survivor.cover.height
+        );
+    }
+
+    ctx.restore();
+}
+
+
+/* =========================================================
+   PLAYER DRAWING
+   ========================================================= */
+
+function drawFlashlight() {
+
+    let angle = 0;
+
+    if (
+        player.facing === "right"
+    ) {
+        angle = 0;
+    } else if (
+        player.facing === "left"
+    ) {
+        angle = Math.PI;
+    } else if (
+        player.facing === "up"
+    ) {
+        angle = -Math.PI / 2;
+    } else {
+        angle = Math.PI / 2;
+    }
+
+    angle +=
+        player.flashlightAngle;
+
+    const beamLength =
+        145;
+
+    const spread =
+        0.34;
+
+    ctx.save();
+
+    /*
+     * Outer subtle glow.
+     */
+
+    const glow =
+        ctx.createRadialGradient(
+            player.x,
+            player.y,
+            5,
+            player.x,
+            player.y,
+            beamLength
+        );
+
+    glow.addColorStop(
+        0,
+        "rgba(255,220,155,0.08)"
+    );
+
+    glow.addColorStop(
+        1,
+        "rgba(255,210,140,0)"
+    );
+
+    ctx.fillStyle =
+        glow;
+
+    ctx.beginPath();
+
+    ctx.arc(
+        player.x,
+        player.y,
+        beamLength,
+        0,
+        Math.PI * 2
+    );
+
+    ctx.fill();
+
+
+    /*
+     * Main cone.
+     */
+
+    const gradient =
+        ctx.createLinearGradient(
+            player.x,
+            player.y,
+            player.x +
+                Math.cos(angle) *
+                beamLength,
+            player.y +
+                Math.sin(angle) *
+                beamLength
+        );
+
+    gradient.addColorStop(
+        0,
+        "rgba(255,225,170,0.16)"
+    );
+
+    gradient.addColorStop(
+        0.55,
+        "rgba(255,215,150,0.045)"
+    );
+
+    gradient.addColorStop(
+        1,
+        "rgba(255,215,150,0)"
+    );
+
+    ctx.fillStyle =
+        gradient;
+
+    ctx.beginPath();
+
+    ctx.moveTo(
+        player.x,
+        player.y
+    );
+
+    ctx.arc(
+        player.x,
+        player.y,
+        beamLength,
+        angle - spread,
+        angle + spread
+    );
+
+    ctx.closePath();
+
+    ctx.fill();
+
+
+    /*
+     * Fine beam edges.
+     */
+
+    ctx.strokeStyle =
+        "rgba(255,224,170,0.07)";
+
+    ctx.lineWidth = 1;
+
+    ctx.beginPath();
+
+    ctx.moveTo(
+        player.x,
+        player.y
+    );
+
+    ctx.lineTo(
+        player.x +
+            Math.cos(
+                angle - spread
+            ) *
+            beamLength,
+        player.y +
+            Math.sin(
+                angle - spread
+            ) *
+            beamLength
+    );
+
+    ctx.moveTo(
+        player.x,
+        player.y
+    );
+
+    ctx.lineTo(
+        player.x +
+            Math.cos(
+                angle + spread
+            ) *
+            beamLength,
+        player.y +
+            Math.sin(
+                angle + spread
+            ) *
+            beamLength
+    );
+
+    ctx.stroke();
+
+    ctx.restore();
+}
+
+
+function drawPlayer() {
+
+    const x =
+        player.x;
+
+    const y =
+        player.y;
+
+    const breathing =
+        Math.sin(
+            player.breathTime
+        ) *
+        0.7;
+
+    const bob =
+        player.moving
+            ? Math.sin(
+                player.walkTime
+            ) * 1.5
+            : breathing;
+
+    const legMotion =
+        player.moving
+            ? Math.sin(
+                player.walkTime
+            ) * 2.5
+            : 0;
+
+
+    /*
+     * Flashlight is rendered before
+     * the character.
+     */
+
+    drawFlashlight();
+
+
+    /*
+     * Interaction radius.
+     */
+
+    const radiusGlow =
+        ctx.createRadialGradient(
+            x,
+            y,
+            2,
+            x,
+            y,
+            player.interactionRadius
+        );
+
+    radiusGlow.addColorStop(
+        0,
+        "rgba(255,164,68,0.09)"
+    );
+
+    radiusGlow.addColorStop(
+        1,
+        "rgba(255,164,68,0)"
+    );
+
+    ctx.fillStyle =
+        radiusGlow;
+
+    ctx.beginPath();
+
+    ctx.arc(
+        x,
+        y,
+        player.interactionRadius,
+        0,
+        Math.PI * 2
+    );
+
+    ctx.fill();
+
+
+    /*
+     * Shadow.
+     */
+
+    ctx.fillStyle =
+        "rgba(0,0,0,0.48)";
+
+    ctx.beginPath();
+
+    ctx.ellipse(
+        x,
+        y + 18,
+        15,
+        6,
+        0,
+        0,
+        Math.PI * 2
+    );
+
+    ctx.fill();
+
+
+    /*
+     * Boots.
+     */
+
+    ctx.fillStyle =
+        "#111619";
+
+    ctx.fillRect(
+        x - 9,
+        y + 7 + bob,
+        7,
+        12 + legMotion
+    );
+
+    ctx.fillRect(
+        x + 2,
+        y + 7 + bob,
+        7,
+        12 - legMotion
+    );
+
+
+    /*
+     * Body gradient.
+     */
+
+    const bodyGradient =
+        ctx.createLinearGradient(
+            x - 12,
+            y - 6,
+            x + 12,
+            y + 12
+        );
+
+    bodyGradient.addColorStop(
+        0,
+        "#46545a"
+    );
+
+    bodyGradient.addColorStop(
+        0.5,
+        "#283136"
+    );
+
+    bodyGradient.addColorStop(
+        1,
+        "#151b1e"
+    );
+
+    ctx.fillStyle =
+        bodyGradient;
+
+    ctx.beginPath();
+
+    ctx.roundRect(
+        x - 11,
+        y - 6 + bob,
+        22,
+        18,
+        4
+    );
+
+    ctx.fill();
+
+
+    /*
+     * Emergency vest.
+     */
+
+    ctx.strokeStyle =
+        "#ffad4f";
+
+    ctx.lineWidth = 2;
+
+    ctx.beginPath();
+
+    ctx.moveTo(
+        x - 8,
+        y - 3 + bob
+    );
+
+    ctx.lineTo(
+        x + 8,
+        y - 3 + bob
+    );
+
+    ctx.stroke();
+
+
+    /*
+     * Reflective vest strips.
+     */
+
+    ctx.strokeStyle =
+        "#f3d79d";
+
+    ctx.lineWidth = 1.4;
+
+    ctx.beginPath();
+
+    ctx.moveTo(
+        x - 5,
+        y - 5 + bob
+    );
+
+    ctx.lineTo(
+        x - 5,
+        y + 10 + bob
+    );
+
+    ctx.moveTo(
+        x + 5,
+        y - 5 + bob
+    );
+
+    ctx.lineTo(
+        x + 5,
+        y + 10 + bob
+    );
+
+    ctx.stroke();
+
+
+    /*
+     * Radio.
+     */
+
+    ctx.fillStyle =
+        "#151b1e";
+
+    ctx.fillRect(
+        x + 9,
+        y - 2 + bob,
+        5,
+        9
+    );
+
+    ctx.strokeStyle =
+        "#657277";
+
+    ctx.strokeRect(
+        x + 9,
+        y - 2 + bob,
+        5,
+        9
+    );
+
+    /*
+     * Radio antenna.
+     */
+
+    ctx.beginPath();
+
+    ctx.moveTo(
+        x + 11,
+        y - 2 + bob
+    );
+
+    ctx.lineTo(
+        x + 13,
+        y - 8 + bob
+    );
+
+    ctx.stroke();
+
+
+    /*
+     * Head.
+     */
+
+    ctx.fillStyle =
+        "#bd845f";
+
+    ctx.beginPath();
+
+    ctx.arc(
+        x,
+        y - 12 + bob,
+        7,
+        0,
+        Math.PI * 2
+    );
+
+    ctx.fill();
+
+
+    /*
+     * Helmet.
+     */
+
+    ctx.fillStyle =
+        "#d8922d";
+
+    ctx.beginPath();
+
+    ctx.arc(
+        x,
+        y - 14 + bob,
+        8,
+        Math.PI,
+        Math.PI * 2
+    );
+
+    ctx.fill();
+
+    ctx.fillRect(
+        x - 8,
+        y - 14 + bob,
+        16,
+        3
+    );
+
+
+    /*
+     * Helmet emergency stripe.
+     */
+
+    ctx.strokeStyle =
+        "#f2d596";
+
+    ctx.lineWidth = 1;
+
+    ctx.beginPath();
+
+    ctx.arc(
+        x,
+        y - 14 + bob,
+        6,
+        Math.PI +
+            0.3,
+        Math.PI * 2 -
+            0.3
+    );
+
+    ctx.stroke();
+
+
+    /*
+     * Directional visor.
+     */
+
+    ctx.fillStyle =
+        "rgba(182,224,235,0.9)";
+
+    if (
+        player.facing === "left"
+    ) {
+
+        ctx.fillRect(
+            x - 9,
+            y - 14 + bob,
+            4,
+            3
+        );
+
+    } else if (
+        player.facing === "right"
+    ) {
+
+        ctx.fillRect(
+            x + 5,
+            y - 14 + bob,
+            4,
+            3
+        );
+
+    } else if (
+        player.facing === "up"
+    ) {
+
+        ctx.fillRect(
+            x - 5,
+            y - 21 + bob,
+            10,
+            2
+        );
+
+    } else {
+
+        ctx.fillRect(
+            x - 5,
+            y - 8 + bob,
+            10,
+            2
+        );
+    }
+
+
+    /*
+     * Shoulder equipment.
+     */
+
+    ctx.fillStyle =
+        "#566168";
+
+    ctx.fillRect(
+        x - 14,
+        y - 3 + bob,
+        4,
+        8
+    );
+
+    ctx.fillRect(
+        x + 10,
+        y - 3 + bob,
+        4,
+        8
+    );
+
+
+    /*
+     * Small rescue-tool pack.
+     */
+
+    ctx.fillStyle =
+        "#242b2f";
+
+    ctx.fillRect(
+        x - 13,
+        y + 1 + bob,
+        4,
+        9
+    );
+}
+
+
+/* =========================================================
+   ENVIRONMENT
+   ========================================================= */
+
+function drawFloor() {
+
+    ctx.fillStyle =
+        "#151a1c";
+
+    ctx.fillRect(
+        0,
+        0,
+        WORLD.width,
+        WORLD.height
+    );
+
+    ctx.fillStyle =
+        "#242a2c";
+
+    ctx.fillRect(
+        60,
+        65,
+        980,
+        550
+    );
+
+
+    /*
+     * Cracked floor tiles.
+     */
+
+    ctx.strokeStyle =
+        "rgba(255,255,255,0.035)";
+
+    ctx.lineWidth = 1;
+
+    for (
+        let x = 60;
+        x <= 1040;
+        x += 42
+    ) {
+
+        ctx.beginPath();
+
+        ctx.moveTo(
+            x,
+            65
+        );
+
+        ctx.lineTo(
+            x,
+            615
+        );
+
+        ctx.stroke();
+    }
+
+    for (
+        let y = 65;
+        y <= 615;
+        y += 42
+    ) {
+
+        ctx.beginPath();
+
+        ctx.moveTo(
+            60,
+            y
+        );
+
+        ctx.lineTo(
+            1040,
+            y
+        );
+
+        ctx.stroke();
+    }
+
+
+    drawRoomZone(
+        60,
+        65,
+        270,
+        235,
+        "ROOM A"
+    );
+
+    drawRoomZone(
+        350,
+        85,
+        330,
+        375,
+        "ROOM B"
+    );
+
+    drawRoomZone(
+        700,
+        340,
+        340,
+        275,
+        "ROOM C"
+    );
+
+    drawRoomZone(
+        840,
+        65,
+        200,
+        190,
+        "STORAGE"
+    );
+
+    ctx.fillStyle =
+        "rgba(255,255,255,0.018)";
+
+    ctx.fillRect(
+        350,
+        480,
+        690,
+        135
+    );
+}
+
+
+function drawRoomZone(
+    x,
+    y,
+    width,
+    height,
+    label
+) {
+
+    ctx.fillStyle =
+        "rgba(255,255,255,0.012)";
+
+    ctx.fillRect(
+        x,
+        y,
+        width,
+        height
+    );
+
+    ctx.fillStyle =
+        "rgba(255,180,90,0.13)";
+
+    ctx.font =
+        "700 9px Arial";
+
+    ctx.fillText(
+        label,
+        x + 13,
+        y + 17
+    );
+}
+
+
+/* =========================================================
+   CRACKS
+   ========================================================= */
+
+function drawCracks() {
+
+    const cracks = [
+
+        {
+            x: 125,
+            y: 260,
+            scale: 1.2
+        },
+
+        {
+            x: 470,
+            y: 310,
+            scale: 1
+        },
+
+        {
+            x: 760,
+            y: 290,
+            scale: 1.35
+        },
+
+        {
+            x: 920,
+            y: 450,
+            scale: 0.9
+        },
+
+        {
+            x: 620,
+            y: 555,
+            scale: 1.15
+        }
+    ];
+
+
+    cracks.forEach(
+        crack => {
+
+            ctx.save();
+
+            ctx.translate(
+                crack.x,
+                crack.y
+            );
+
+            ctx.scale(
+                crack.scale,
+                crack.scale
+            );
+
+            ctx.strokeStyle =
+                "rgba(5,8,9,0.7)";
+
+            ctx.lineWidth = 2;
+
+            ctx.beginPath();
+
+            ctx.moveTo(
+                0,
+                0
+            );
+
+            ctx.lineTo(
+                12,
+                9
+            );
+
+            ctx.lineTo(
+                5,
+                24
+            );
+
+            ctx.lineTo(
+                20,
+                34
+            );
+
+            ctx.moveTo(
+                12,
+                9
+            );
+
+            ctx.lineTo(
+                27,
+                2
+            );
+
+            ctx.moveTo(
+                5,
+                24
+            );
+
+            ctx.lineTo(
+                -8,
+                34
+            );
+
+            ctx.stroke();
+
+            ctx.restore();
+        }
+    );
+}
+
+
+/* =========================================================
+   WARNING TAPE
+   ========================================================= */
+
+function drawWarningTape() {
+
+    const tape = [
+
+        {
+            x: 63,
+            y: 296,
+            width: 110
+        },
+
+        {
+            x: 700,
+            y: 318,
+            width: 100
+        },
+
+        {
+            x: 840,
+            y: 273,
+            width: 100
+        }
+    ];
+
+
+    tape.forEach(
+        segment => {
+
+            ctx.fillStyle =
+                "rgba(255,184,56,0.85)";
+
+            ctx.fillRect(
+                segment.x,
+                segment.y,
+                segment.width,
+                6
+            );
+
+            ctx.fillStyle =
+                "rgba(25,25,20,0.85)";
+
+            for (
+                let x =
+                    segment.x - 10;
+                x <
+                    segment.x +
+                    segment.width;
+                x += 24
+            ) {
+
+                ctx.beginPath();
+
+                ctx.moveTo(
+                    x,
+                    segment.y
+                );
+
+                ctx.lineTo(
+                    x + 9,
+                    segment.y
+                );
+
+                ctx.lineTo(
+                    x - 1,
+                    segment.y + 6
+                );
+
+                ctx.lineTo(
+                    x - 10,
+                    segment.y + 6
+                );
+
+                ctx.closePath();
+
+                ctx.fill();
+            }
+        }
+    );
+}
+
+
+/* =========================================================
+   OBSTACLE DRAWING
+   ========================================================= */
+
+function drawWall(
+    obstacle
+) {
+
+    const gradient =
+        ctx.createLinearGradient(
+            obstacle.x,
+            obstacle.y,
+            obstacle.x +
+                obstacle.width,
+            obstacle.y +
+                obstacle.height
+        );
+
+    gradient.addColorStop(
+        0,
+        "#343d40"
+    );
+
+    gradient.addColorStop(
+        0.5,
+        "#252d30"
+    );
+
+    gradient.addColorStop(
+        1,
+        "#171d20"
+    );
+
+    ctx.fillStyle =
+        gradient;
+
+    ctx.fillRect(
+        obstacle.x,
+        obstacle.y,
+        obstacle.width,
+        obstacle.height
+    );
+
+    ctx.strokeStyle =
+        "rgba(255,255,255,0.09)";
+
+    ctx.strokeRect(
+        obstacle.x + 0.5,
+        obstacle.y + 0.5,
+        obstacle.width - 1,
+        obstacle.height - 1
+    );
+}
+
+
+function drawDebris(
+    obstacle
+) {
+
+    ctx.save();
+
+    ctx.translate(
+        obstacle.x +
+            obstacle.width /
+            2,
+
+        obstacle.y +
+            obstacle.height /
+            2
+    );
+
+    ctx.fillStyle =
+        "#4a4740";
+
+    ctx.fillRect(
+        -obstacle.width /
+            2,
+
+        -obstacle.height /
+            2,
+
+        obstacle.width,
+        obstacle.height
+    );
+
+    ctx.fillStyle =
+        "#625c51";
+
+    ctx.fillRect(
+        -obstacle.width /
+            2 + 4,
+
+        -obstacle.height /
+            2 + 4,
+
+        obstacle.width *
+            0.35,
+
+        obstacle.height *
+            0.25
+    );
+
+    ctx.strokeStyle =
+        "rgba(0,0,0,0.55)";
+
+    ctx.strokeRect(
+        -obstacle.width /
+            2,
+
+        -obstacle.height /
+            2,
+
+        obstacle.width,
+        obstacle.height
+    );
+
+    ctx.restore();
+}
+
+
+function drawFurniture(
+    obstacle
+) {
+
+    ctx.fillStyle =
+        "#303638";
+
+    ctx.fillRect(
+        obstacle.x,
+        obstacle.y,
+        obstacle.width,
+        obstacle.height
+    );
+
+    ctx.strokeStyle =
+        "#555c5e";
+
+    ctx.strokeRect(
+        obstacle.x + 1,
+        obstacle.y + 1,
+        obstacle.width - 2,
+        obstacle.height - 2
+    );
+
+    ctx.strokeStyle =
+        "rgba(255,173,83,0.25)";
+
+    ctx.beginPath();
+
+    ctx.moveTo(
+        obstacle.x + 5,
+        obstacle.y +
+            obstacle.height *
+            0.3
+    );
+
+    ctx.lineTo(
+        obstacle.x +
+            obstacle.width *
+            0.7,
+
+        obstacle.y +
+            obstacle.height *
+            0.65
+    );
+
+    ctx.stroke();
+}
+
+
+function drawDoor(
+    obstacle
+) {
+
+    ctx.fillStyle =
+        "#7a522e";
+
+    ctx.fillRect(
+        obstacle.x,
+        obstacle.y,
+        obstacle.width,
+        obstacle.height
+    );
+
+    ctx.strokeStyle =
+        "#d18c45";
+
+    ctx.strokeRect(
+        obstacle.x + 2,
+        obstacle.y + 2,
+        obstacle.width - 4,
+        obstacle.height - 4
+    );
+
+    ctx.fillStyle =
+        "#e8bc6b";
+
+    ctx.beginPath();
+
+    ctx.arc(
+        obstacle.x +
+            obstacle.width /
+            2,
+
+        obstacle.y +
+            obstacle.height /
+            2,
+
+        2,
+
+        0,
+        Math.PI * 2
+    );
+
+    ctx.fill();
+}
+
+
+function drawBlockedDoor(
+    obstacle
+) {
+
+    drawDoor(
+        obstacle
+    );
+
+    ctx.strokeStyle =
+        "#ff554c";
+
+    ctx.lineWidth = 3;
+
+    ctx.beginPath();
+
+    ctx.moveTo(
+        obstacle.x - 3,
+        obstacle.y
+    );
+
+    ctx.lineTo(
+        obstacle.x +
+            obstacle.width + 3,
+
+        obstacle.y +
+            obstacle.height
+    );
+
+    ctx.moveTo(
+        obstacle.x +
+            obstacle.width + 3,
+
+        obstacle.y
+    );
+
+    ctx.lineTo(
+        obstacle.x - 3,
+
+        obstacle.y +
+            obstacle.height
+    );
+
+    ctx.stroke();
+
+    ctx.lineWidth = 1;
+}
+
+
+/* =========================================================
+   EMERGENCY LIGHTS
+   ========================================================= */
+
+function setupEmergencyLights() {
+
+    emergencyLights = [
+
+        {
+            x: 88,
+            y: 95,
+            phase: 0
+        },
+
+        {
+            x: 370,
+            y: 105,
+            phase: 1.4
+        },
+
+        {
+            x: 715,
+            y: 105,
+            phase: 2.3
+        },
+
+        {
+            x: 965,
+            y: 355,
+            phase: 0.7
+        },
+
+        {
+            x: 965,
+            y: 590,
+            phase: 1.9
+        }
+    ];
+}
+
+
+function drawEmergencyLights(
+    time
+) {
+
+    emergencyLights.forEach(
+        light => {
+
+            const pulse =
+                0.55 +
+                Math.sin(
+                    time *
+                    0.004 +
+                    light.phase
+                ) *
+                0.35;
+
+            const glow =
+                ctx.createRadialGradient(
+                    light.x,
+                    light.y,
+                    1,
+                    light.x,
+                    light.y,
+                    48
+                );
+
+            glow.addColorStop(
+                0,
+                "rgba(255,60,45,0.5)"
+            );
+
+            glow.addColorStop(
+                1,
+                "rgba(255,40,30,0)"
+            );
+
+            ctx.fillStyle =
+                glow;
+
+            ctx.globalAlpha =
+                pulse *
+                0.25;
+
+            ctx.beginPath();
+
+            ctx.arc(
+                light.x,
+                light.y,
+                48,
+                0,
+                Math.PI * 2
+            );
+
+            ctx.fill();
+
+            ctx.globalAlpha =
+                1;
+
+            ctx.fillStyle =
+                "#5c2725";
+
+            ctx.fillRect(
+                light.x - 5,
+                light.y - 3,
+                10,
+                6
+            );
+
+            ctx.fillStyle =
+                `rgba(255,75,55,${pulse})`;
+
+            ctx.beginPath();
+
+            ctx.arc(
+                light.x,
+                light.y,
+                3,
+                0,
+                Math.PI * 2
+            );
+
+            ctx.fill();
+        }
+    );
+}
+
+
+/* =========================================================
+   DUST
+   ========================================================= */
+
+function createParticles() {
+
+    dustParticles =
+        [];
+
+    for (
+        let i = 0;
+        i < 85;
+        i++
+    ) {
+
+        dustParticles.push({
+
+            x:
+                60 +
+                Math.random() *
+                980,
+
+            y:
+                65 +
+                Math.random() *
+                550,
+
+            radius:
+                0.5 +
+                Math.random() *
+                1.6,
+
+            speed:
+                5 +
+                Math.random() *
+                10,
+
+            phase:
+                Math.random() *
+                Math.PI *
+                2,
+
+            alpha:
+                0.08 +
+                Math.random() *
+                0.13
+        });
+    }
+}
+
+
+function updateParticles(
+    dt
+) {
+
+    dustParticles.forEach(
+        particle => {
+
+            particle.y +=
+                particle.speed *
+                dt;
+
+            particle.x +=
+                Math.sin(
+                    particle.y *
+                    0.02 +
+                    particle.phase
+                ) *
+                0.08;
+
+            if (
+                particle.y >
+                610
+            ) {
+
+                particle.y =
+                    70;
+            }
+        }
+    );
+}
+
+
+function drawParticles() {
+
+    ctx.save();
+
+    dustParticles.forEach(
+        particle => {
+
+            ctx.globalAlpha =
+                particle.alpha;
+
+            ctx.fillStyle =
+                "#d8c4a0";
+
+            ctx.beginPath();
+
+            ctx.arc(
+                particle.x,
+                particle.y,
+                particle.radius,
+                0,
+                Math.PI * 2
+            );
+
+            ctx.fill();
+        }
+    );
+
+    ctx.restore();
+}
+
+
+/* =========================================================
+   DAMAGE DETAILS
+   ========================================================= */
+
+function drawDamageDetails() {
+
+    const fragments = [
+
+        [170, 275, 7],
+        [183, 281, 4],
+
+        [560, 325, 6],
+        [572, 330, 3],
+
+        [865, 435, 7],
+        [875, 441, 4],
+
+        [335, 550, 5],
+        [347, 556, 3]
+    ];
+
+    ctx.fillStyle =
+        "rgba(126,119,103,0.7)";
+
+    fragments.forEach(
+        fragment => {
+
+            ctx.beginPath();
+
+            ctx.moveTo(
+                fragment[0],
+                fragment[1]
+            );
+
+            ctx.lineTo(
+                fragment[0] +
+                    fragment[2],
+
+                fragment[1] - 2
+            );
+
+            ctx.lineTo(
+                fragment[0] +
+                    fragment[2] /
+                    2,
+
+                fragment[1] +
+                    fragment[2]
+            );
+
+            ctx.closePath();
+
+            ctx.fill();
+        }
+    );
+
+
+    /*
+     * Emergency exit.
+     */
+
+    ctx.fillStyle =
+        "rgba(100,220,140,0.07)";
+
+    ctx.fillRect(
+        950,
+        550,
+        50,
+        60
+    );
+
+    ctx.strokeStyle =
+        "rgba(100,220,140,0.55)";
+
+    ctx.strokeRect(
+        950,
+        550,
+        50,
+        60
+    );
+
+    ctx.fillStyle =
+        "rgba(120,230,150,0.8)";
+
+    ctx.font =
+        "700 8px Arial";
+
+    ctx.fillText(
+        "EXIT",
+        965,
+        582
+    );
+}
+
+
+/* =========================================================
+   WORLD RENDERING
+   ========================================================= */
+
+function drawWorld(
+    time
+) {
+
+    ctx.clearRect(
+        0,
+        0,
+        WORLD.width,
+        WORLD.height
+    );
+
+    drawFloor();
+
+    drawDamageDetails();
+
+    drawCracks();
+
+    drawWarningTape();
+
+    obstacles.forEach(
+        obstacle =>
+            obstacle.draw()
+    );
+
+    /*
+     * Survivors are rendered before
+     * the player so the player can move
+     * naturally around them.
+     */
+
+    drawSurvivors();
+
+    drawEmergencyLights(
+        time
+    );
+
+    drawParticles();
+
+    drawPlayer();
+
+
+    /*
+     * Subtle screen damage overlay.
+     */
+
+    const vignette =
+        ctx.createRadialGradient(
+            WORLD.width / 2,
+            WORLD.height / 2,
+            180,
+            WORLD.width / 2,
+            WORLD.height / 2,
+            650
+        );
+
+    vignette.addColorStop(
+        0,
+        "rgba(0,0,0,0)"
+    );
+
+    vignette.addColorStop(
+        1,
+        "rgba(0,0,0,0.34)"
+    );
+
+    ctx.fillStyle =
+        vignette;
+
+    ctx.fillRect(
+        0,
+        0,
+        WORLD.width,
+        WORLD.height
+    );
+}
+
+
+/* =========================================================
+   PROXIMITY SENSOR
+   ========================================================= */
+
+function getNearestObstacleDistance() {
+
+    let nearest =
+        Infinity;
+
+    obstacles.forEach(
+        obstacle => {
+
+            const closestX =
+                clamp(
+                    player.x,
+                    obstacle.x,
+                    obstacle.x +
+                        obstacle.width
+                );
+
+            const closestY =
+                clamp(
+                    player.y,
+                    obstacle.y,
+                    obstacle.y +
+                        obstacle.height
+                );
+
+            const d =
+                distance(
+                    player.x,
+                    player.y,
+                    closestX,
+                    closestY
+                );
+
+            nearest =
+                Math.min(
+                    nearest,
+                    d
+                );
+        }
+    );
+
+    return nearest;
+}
+
+
+/* =========================================================
+   HUD
+   ========================================================= */
+
+function updateHUD() {
+
+    document
+        .getElementById(
+            "timerDisplay"
+        )
+        .textContent =
+        Math.ceil(
+            gameTime
+        )
+        .toString()
+        .padStart(
+            2,
+            "0"
+        );
+
+
+    document
+        .getElementById(
+            "scoreDisplay"
+        )
+        .textContent =
+        score
+            .toString()
+            .padStart(
+                4,
+                "0"
+            );
+
+
+    const timer =
+        document.getElementById(
+            "timerDisplay"
+        );
+
+    timer.style.color =
+        gameTime <= 15
+            ? "#ff5047"
+            : "#ffb967";
+
+
+    document
+        .getElementById(
+            "foundDisplay"
+        )
+        .textContent =
+        survivorsFound;
+
+
+    document
+        .getElementById(
+            "rescuedDisplay"
+        )
+        .textContent =
+        survivorsRescued;
+
+
+    document
+        .getElementById(
+            "remainingDisplay"
+        )
+        .textContent =
+        survivors.length -
+        survivorsRescued;
+
+
+    /*
+     * Phase 6 status indicators.
+     */
+
+    document
+        .getElementById(
+            "healthValue"
+        )
+        .textContent =
+        "100%";
+
+    document
+        .getElementById(
+            "healthFill"
+        )
+        .style.width =
+        "100%";
+
+    document
+        .getElementById(
+            "stabilityValue"
+        )
+        .textContent =
+        "92%";
+
+    document
+        .getElementById(
+            "stabilityFill"
+        )
+        .style.width =
+        "92%";
+}
+
+
+function updateProximityHUD() {
+
+    const nearest =
+        getNearestObstacleDistance();
+
+    const warning =
+        document.getElementById(
+            "warningText"
+        );
+
+    if (
+        nearest <
+        22
+    ) {
+
+        warning.textContent =
+            "OBSTACLE CONTACT RISK";
+
+    } else if (
+        nearest <
+        45
+    ) {
+
+        warning.textContent =
+            "DAMAGE PROXIMITY HIGH";
+
+    } else {
+
+        warning.textContent =
+            "MONITOR DAMAGE";
+    }
+}
+
+
+/* =========================================================
+   COMMUNICATION SYSTEM
+   ========================================================= */
+
+function addCommunicationMessage(
+    message,
+    warning = false
+) {
+
+    const feed =
+        document.getElementById(
+            "communicationFeed"
+        );
+
+    const row =
+        document.createElement(
+            "div"
+        );
+
+    row.className =
+        "comm-message";
+
+    if (
+        warning
+    ) {
+        row.classList.add(
+            "warning"
+        );
+    }
+
+    const time =
+        Math.floor(
+            72 -
+            gameTime
+        );
+
+    const minutes =
+        Math.floor(
+            time / 60
+        )
+            .toString()
+            .padStart(
+                2,
+                "0"
+            );
+
+    const seconds =
+        (time % 60)
+            .toString()
+            .padStart(
+                2,
+                "0"
+            );
+
+    row.innerHTML = `
+        <span class="comm-time">
+            ${minutes}:${seconds}
+        </span>
+
+        <span>
+            ${message}
+        </span>
+    `;
+
+    feed.appendChild(
+        row
+    );
+
+    while (
+        feed.children.length >
+        6
+    ) {
+        feed.removeChild(
+            feed.firstChild
+        );
+    }
+
+    feed.scrollTop =
+        feed.scrollHeight;
+}
+
+
+/* =========================================================
+   TIMER
+   ========================================================= */
+
+function updateTimer(
+    dt
+) {
+
+    gameTime -= dt;
+
+    if (
+        gameTime <= 0
+    ) {
+
+        gameTime = 0;
+
+        endMission(
+            false,
+            "TIME EXPIRED — THE SEARCH WINDOW HAS CLOSED."
+        );
+    }
+
+    updateHUD();
+}
+
+
+/* =========================================================
+   MISSION CONTROL
+   ========================================================= */
+
+function resetMission() {
+
+    gameTime = 72;
+
+    score = 0;
+
+    survivorsFound = 0;
+
+    survivorsRescued = 0;
+
+    currentDetection =
+        null;
+
+
+    player.x = 120;
+    player.y = 230;
+
+    player.vx = 0;
+    player.vy = 0;
+
+    player.facing =
+        "down";
+
+    player.walkTime =
+        0;
+
+    player.breathTime =
+        0;
+
+
+    survivors.forEach(
+        survivor => {
+
+            survivor.detected =
+                false;
+
+            survivor.rescued =
+                false;
+        }
+    );
+
+
+    document
+        .getElementById(
+            "titleOverlay"
+        )
+        .classList.remove(
+            "hidden"
+        );
+
+
+    document
+        .getElementById(
+            "messageOverlay"
+        )
+        .classList.add(
+            "hidden"
+        );
+
+
+    document
+        .getElementById(
+            "detectionAlert"
+        )
+        .classList.add(
+            "hidden"
+        );
+
+
+    document
+        .getElementById(
+            "objectiveState"
+        )
+        .textContent =
+        "LOCATE SURVIVORS";
+
+
+    document
+        .getElementById(
+            "bottomObjective"
+        )
+        .textContent =
+        "SEARCH BUILDING FOR SURVIVORS";
+
+
+    document
+        .getElementById(
+            "missionDisplay"
+        )
+        .textContent =
+        "SEARCH";
+
+
+    document
+        .getElementById(
+            "missionStatus"
+        )
+        .textContent =
+        "EMERGENCY ACTIVE";
+
+
+    updateSurvivorHUD();
+
+    updateHUD();
+}
+
+
+function startMission() {
+
+    gameState =
+        "playing";
+
+    document
+        .getElementById(
+            "titleOverlay"
+        )
+        .classList.add(
+            "hidden"
+        );
+
+    document
+        .getElementById(
+            "messageOverlay"
+        )
+        .classList.add(
+            "hidden"
+        );
+
+    lastTime =
+        performance.now();
+
+    addCommunicationMessage(
+        "SEARCH OPERATION STARTED",
+        true
+    );
+
+    requestAnimationFrame(
+        gameLoop
+    );
+}
+
+
+function endMission(
+    success,
+    message
+) {
+
+    if (
+        gameState !==
+        "playing"
+    ) {
+        return;
+    }
+
+    gameState =
+        success
+            ? "complete"
+            : "gameover";
+
+
+    document
+        .getElementById(
+            "messageOverlay"
+        )
+        .classList.remove(
+            "hidden"
+        );
+
+
+    document
+        .getElementById(
+            "messageTitle"
+        )
+        .textContent =
+        success
+            ? "MISSION COMPLETE"
+            : "MISSION FAILED";
+
+
+    document
+        .getElementById(
+            "messageText"
+        )
+        .textContent =
+        message;
+
+
+    document
+        .getElementById(
+            "messageIcon"
+        )
+        .textContent =
+        success
+            ? "✓"
+            : "!";
+
+
+    document
+        .getElementById(
+            "missionStatus"
+        )
+        .textContent =
+        success
+            ? "MISSION COMPLETE"
+            : "MISSION FAILED";
+}
+
+
+/* =========================================================
+   MAIN LOOP
+   ========================================================= */
+
+function gameLoop(
+    timestamp
+) {
+
+    if (
+        gameState !==
+        "playing"
+    ) {
+
+        drawWorld(
+            timestamp
+        );
+
+        return;
+    }
+
+
+    let dt =
+        (
+            timestamp -
+            lastTime
+        ) / 1000;
+
+    /*
+     * Prevent giant frame jumps.
+     */
+
+    dt =
+        Math.min(
+            dt,
+            0.033
+        );
+
+    lastTime =
+        timestamp;
+
+
+    updatePlayer(
+        dt
+    );
+
+    updateSurvivors();
+
+    updateTimer(
+        dt
+    );
+
+    updateParticles(
+        dt
+    );
+
+    updateProximityHUD();
+
+
+    /*
+     * The canvas is continuously
+     * redrawn, allowing the officer's
+     * breathing, walking, flashlight,
+     * survivor markers, lights and
+     * dust to animate.
+     */
+
+    drawWorld(
+        timestamp
+    );
+
+
+    requestAnimationFrame(
+        gameLoop
+    );
+}
+
+
+/* =========================================================
+   BUTTONS
+   ========================================================= */
+
+document
+    .getElementById(
+        "startButton"
+    )
+    .addEventListener(
+        "click",
+        startMission
+    );
+
+
+document
+    .getElementById(
+        "restartButton"
+    )
+    .addEventListener(
+        "click",
+        () => {
+
+            resetMission();
+
+            startMission();
+        }
+    );
+
+
+/* =========================================================
+   INITIALIZATION
+   ========================================================= */
+
+function init() {
+
+    buildMap();
+
+    setupEmergencyLights();
+
+    createParticles();
+
+    updateHUD();
+
+    updateSurvivorHUD();
+
+    drawWorld(
+        performance.now()
+    );
+}
+
+init();
