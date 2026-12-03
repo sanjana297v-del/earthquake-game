@@ -37834,3 +37834,4711 @@ function drawTextLabel(
 
     ctx.restore();
 }
+"use strict";
+
+/* =========================================================
+   QUAKE RESCUE — 72 SECONDS
+   PHASE 22 + PHASE 23
+   Complete integrated game
+========================================================= */
+
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+
+let DPR = Math.min(window.devicePixelRatio || 1, 2);
+
+function resizeCanvas() {
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+
+    canvas.width = Math.floor(window.innerWidth * DPR);
+    canvas.height = Math.floor(window.innerHeight * DPR);
+
+    canvas.style.width = `${window.innerWidth}px`;
+    canvas.style.height = `${window.innerHeight}px`;
+
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+}
+
+window.addEventListener("resize", resizeCanvas);
+resizeCanvas();
+
+/* =========================================================
+   DOM
+========================================================= */
+
+const hud = document.getElementById("hud");
+
+const timerEl = document.getElementById("timer");
+const scoreEl = document.getElementById("score");
+const stabilityText = document.getElementById("stabilityText");
+const stabilityBar = document.getElementById("stabilityBar");
+
+const foundCountEl = document.getElementById("foundCount");
+const rescuedCountEl = document.getElementById("rescuedCount");
+const remainingCountEl = document.getElementById("remainingCount");
+
+const missionNameEl = document.getElementById("missionName");
+const levelTextEl = document.getElementById("levelText");
+const playerStatusEl = document.getElementById("playerStatus");
+
+const objectiveTextEl = document.getElementById("objectiveText");
+const commsTextEl = document.getElementById("commsText");
+
+const warningBanner = document.getElementById("warningBanner");
+const warningText = document.getElementById("warningText");
+
+const interactionPrompt = document.getElementById("interactionPrompt");
+const visibilityWarning = document.getElementById("visibilityWarning");
+
+const survivorMissionList =
+    document.getElementById("survivorMissionList");
+
+const screens = {
+    menu: document.getElementById("mainMenu"),
+    levelSelect: document.getElementById("levelSelectScreen"),
+    howTo: document.getElementById("howToScreen"),
+    pause: document.getElementById("pauseScreen"),
+    confirm: document.getElementById("confirmScreen"),
+    transition: document.getElementById("transitionScreen"),
+    outcome: document.getElementById("outcomeScreen")
+};
+
+/* =========================================================
+   CONSTANTS
+========================================================= */
+
+const WORLD = {
+    width: 1700,
+    height: 1050
+};
+
+const LEVEL_CONFIG = {
+    1: {
+        name: "THE FIRST RESPONSE",
+        survivors: 3,
+        time: 72,
+        objective: "RESCUE ALL SURVIVORS AND REACH THE EMERGENCY EXIT"
+    },
+
+    2: {
+        name: "CRITICAL ZONE",
+        survivors: 5,
+        time: 72,
+        objective: "RESCUE ALL 5 SURVIVORS AND REACH THE EVACUATION ZONE"
+    }
+};
+
+const keys = Object.create(null);
+
+window.addEventListener("keydown", (e) => {
+
+    if (
+        [
+            "ArrowUp",
+            "ArrowDown",
+            "ArrowLeft",
+            "ArrowRight",
+            " ",
+            "Tab"
+        ].includes(e.key)
+    ) {
+        e.preventDefault();
+    }
+
+    keys[e.key.toLowerCase()] = true;
+
+    if (e.key === "Escape") {
+        togglePause();
+    }
+});
+
+window.addEventListener("keyup", (e) => {
+    keys[e.key.toLowerCase()] = false;
+});
+
+/* =========================================================
+   GAME STATE
+========================================================= */
+
+let currentLevel = 1;
+
+let gameState = "menu";
+/*
+menu
+transition
+playing
+paused
+confirm
+outcome
+*/
+
+let missionStartTime = 0;
+let remainingTime = 72;
+
+let score = 0;
+let level1Score = 0;
+
+let stability = 100;
+
+let foundCount = 0;
+let rescuedCount = 0;
+
+let hazardsAvoided = 0;
+
+let missionPaused = false;
+
+let transitionTimer = 0;
+let transitionCallback = null;
+
+let lastFrame = performance.now();
+
+let commsTimer = 0;
+let commsMessage = "";
+
+let shakeAmount = 0;
+let screenFlash = 0;
+
+let rescueState = {
+    survivor: null,
+    progress: 0,
+    duration: 2000
+};
+
+/* =========================================================
+   INPUT / BUTTONS
+========================================================= */
+
+document
+    .getElementById("startMissionBtn")
+    .addEventListener("click", () => {
+        startSelectedLevel(1);
+    });
+
+document
+    .getElementById("levelSelectBtn")
+    .addEventListener("click", () => {
+        showScreen("levelSelect");
+    });
+
+document
+    .getElementById("howToPlayBtn")
+    .addEventListener("click", () => {
+        showScreen("howTo");
+    });
+
+document
+    .getElementById("levelBackBtn")
+    .addEventListener("click", () => {
+        showScreen("menu");
+    });
+
+document
+    .getElementById("howBackBtn")
+    .addEventListener("click", () => {
+        showScreen("menu");
+    });
+
+document.querySelectorAll(".level-card").forEach((card) => {
+
+    card.addEventListener("click", () => {
+
+        const level = Number(card.dataset.level);
+
+        document
+            .querySelectorAll(".level-card")
+            .forEach((c) => c.classList.remove("selected"));
+
+        card.classList.add("selected");
+
+        startSelectedLevel(level);
+    });
+});
+
+document
+    .getElementById("resumeBtn")
+    .addEventListener("click", () => {
+        resumeGame();
+    });
+
+document
+    .getElementById("restartBtn")
+    .addEventListener("click", () => {
+        showScreen("confirm");
+        gameState = "confirm";
+    });
+
+document
+    .getElementById("cancelRestartBtn")
+    .addEventListener("click", () => {
+        showScreen("pause");
+        gameState = "paused";
+    });
+
+document
+    .getElementById("confirmRestartBtn")
+    .addEventListener("click", () => {
+        hideAllScreens();
+        startSelectedLevel(currentLevel);
+    });
+
+document
+    .getElementById("pauseMenuBtn")
+    .addEventListener("click", () => {
+
+        if (currentLevel === 1) {
+            level1Score = score;
+        }
+
+        gameState = "menu";
+        hideHud();
+        showScreen("menu");
+    });
+
+document
+    .getElementById("retryBtn")
+    .addEventListener("click", () => {
+        hideAllScreens();
+        startSelectedLevel(currentLevel);
+    });
+
+document
+    .getElementById("returnMenuBtn")
+    .addEventListener("click", () => {
+        gameState = "menu";
+        hideHud();
+        showScreen("menu");
+    });
+
+/* =========================================================
+   SCREEN SYSTEM
+========================================================= */
+
+function hideAllScreens() {
+
+    Object.values(screens).forEach((screen) => {
+        screen.classList.remove("active");
+    });
+}
+
+function showScreen(name) {
+
+    hideAllScreens();
+
+    screens[name].classList.add("active");
+}
+
+function hideHud() {
+    hud.classList.add("hidden");
+}
+
+function showHud() {
+    hud.classList.remove("hidden");
+}
+
+function togglePause() {
+
+    if (
+        gameState !== "playing" &&
+        gameState !== "paused"
+    ) {
+        return;
+    }
+
+    if (gameState === "playing") {
+        pauseGame();
+    } else {
+        resumeGame();
+    }
+}
+
+function pauseGame() {
+
+    missionPaused = true;
+    gameState = "paused";
+
+    document.getElementById("pauseMissionName").textContent =
+        LEVEL_CONFIG[currentLevel].name;
+
+    document.getElementById("pauseTime").textContent =
+        Math.ceil(remainingTime);
+
+    showScreen("pause");
+
+    playerStatusEl.textContent = "PAUSED";
+}
+
+function resumeGame() {
+
+    missionPaused = false;
+    gameState = "playing";
+
+    hideAllScreens();
+
+    playerStatusEl.textContent = "ACTIVE";
+}
+
+/* =========================================================
+   START LEVEL
+========================================================= */
+
+function startSelectedLevel(level) {
+
+    currentLevel = level;
+
+    hideAllScreens();
+
+    if (level === 1) {
+        startLevelOne();
+    } else {
+        startLevelTwo();
+    }
+}
+
+function startLevelOne() {
+
+    resetMissionState();
+
+    score = 0;
+
+    initializeWorld(1);
+
+    showHud();
+
+    startTransition(
+        "MISSION 01",
+        "THE FIRST RESPONSE",
+        "INITIAL EMERGENCY RESPONSE",
+        1100,
+        () => {
+            beginMission();
+        }
+    );
+}
+
+function startLevelTwo() {
+
+    resetMissionState();
+
+    initializeWorld(2);
+
+    /*
+       Level 2 preserves Level 1 score.
+    */
+    score = level1Score;
+
+    showHud();
+
+    startTransition(
+        "NEW EMERGENCY ALERT",
+        "CRITICAL ZONE",
+        "CRITICAL BUILDING COLLAPSE REPORTED",
+        1500,
+        () => {
+            beginMission();
+        }
+    );
+}
+
+function beginMission() {
+
+    gameState = "playing";
+    missionPaused = false;
+
+    missionStartTime = performance.now();
+    remainingTime = LEVEL_CONFIG[currentLevel].time;
+
+    playerStatusEl.textContent = "ACTIVE";
+
+    updateComms(
+        currentLevel === 1
+            ? "BUILDING INSTABILITY: LOW"
+            : "BUILDING INSTABILITY: HIGH"
+    );
+}
+
+/* =========================================================
+   TRANSITIONS
+========================================================= */
+
+function startTransition(
+    small,
+    title,
+    text,
+    duration,
+    callback
+) {
+    gameState = "transition";
+
+    document.getElementById("transitionSmall").textContent =
+        small;
+
+    document.getElementById("transitionTitle").textContent =
+        title;
+
+    document.getElementById("transitionText").textContent =
+        text;
+
+    document.getElementById("transitionProgress").style.width =
+        "0%";
+
+    showScreen("transition");
+
+    transitionTimer = 0;
+    transitionCallback = callback;
+
+    transitionDuration = duration;
+}
+
+let transitionDuration = 1000;
+
+function updateTransition(dt) {
+
+    transitionTimer += dt * 1000;
+
+    const progress =
+        Math.min(
+            1,
+            transitionTimer / transitionDuration
+        );
+
+    document.getElementById(
+        "transitionProgress"
+    ).style.width =
+        `${progress * 100}%`;
+
+    if (progress >= 1) {
+
+        const cb = transitionCallback;
+
+        transitionCallback = null;
+
+        if (cb) {
+            cb();
+        }
+    }
+}
+
+/* =========================================================
+   RESET
+========================================================= */
+
+function resetMissionState() {
+
+    remainingTime = LEVEL_CONFIG[currentLevel].time;
+
+    stability = 100;
+
+    foundCount = 0;
+    rescuedCount = 0;
+
+    hazardsAvoided = 0;
+
+    rescueState = {
+        survivor: null,
+        progress: 0,
+        duration: 2000
+    };
+
+    missionPaused = false;
+
+    shakeAmount = 0;
+    screenFlash = 0;
+
+    commsTimer = 0;
+    commsMessage = "";
+
+    hazardManager.reset();
+    aftershockManager.reset();
+    structuralManager.reset();
+}
+
+/* =========================================================
+   PLAYER
+========================================================= */
+
+const player = {
+    x: 145,
+    y: 520,
+
+    width: 28,
+    height: 28,
+
+    speed: 205,
+
+    vx: 0,
+    vy: 0,
+
+    facing: "right",
+
+    walkTime: 0,
+    moving: false,
+
+    flashlightRange: 330,
+
+    damageCooldown: 0
+};
+
+/* =========================================================
+   LEVEL GEOMETRY
+========================================================= */
+
+let walls = [];
+let furniture = [];
+let debrisObjects = [];
+let exitZone = null;
+
+function rect(x, y, w, h, type = "wall") {
+    return {
+        x,
+        y,
+        w,
+        h,
+        type
+    };
+}
+
+function initializeWorld(level) {
+
+    walls = [];
+    furniture = [];
+    debrisObjects = [];
+
+    if (level === 1) {
+
+        player.x = 150;
+        player.y = 525;
+
+        walls = [
+            rect(0, 0, WORLD.width, 28),
+            rect(0, WORLD.height - 28, WORLD.width, 28),
+            rect(0, 0, 28, WORLD.height),
+            rect(WORLD.width - 28, 0, 28, WORLD.height),
+
+            rect(300, 28, 24, 330),
+            rect(300, 490, 24, 530),
+
+            rect(620, 28, 24, 430),
+            rect(620, 590, 24, 430),
+
+            rect(920, 28, 24, 340),
+            rect(920, 500, 24, 520),
+
+            rect(1230, 28, 24, 430),
+            rect(1230, 590, 24, 430),
+
+            rect(28, 350, 272, 24),
+            rect(324, 350, 296, 24),
+
+            rect(644, 450, 276, 24),
+            rect(944, 450, 286, 24),
+
+            rect(1254, 600, 260, 24),
+            rect(1514, 600, 158, 24)
+        ];
+
+        furniture = [
+            rect(115, 180, 80, 40, "desk"),
+            rect(420, 180, 90, 45, "desk"),
+            rect(725, 180, 80, 45, "desk"),
+            rect(1010, 180, 95, 45, "desk"),
+
+            rect(410, 720, 110, 35, "cabinet"),
+            rect(730, 700, 95, 35, "cabinet"),
+            rect(1030, 720, 105, 35, "cabinet")
+        ];
+
+        debrisObjects = [
+            {
+                x: 255,
+                y: 430,
+                w: 55,
+                h: 42,
+                type: "small"
+            },
+            {
+                x: 710,
+                y: 510,
+                w: 70,
+                h: 50,
+                type: "furniture"
+            },
+            {
+                x: 1130,
+                y: 480,
+                w: 85,
+                h: 55,
+                type: "concrete"
+            }
+        ];
+
+        exitZone = {
+            x: 1550,
+            y: 790,
+            w: 95,
+            h: 130
+        };
+
+        createLevelOneSurvivors();
+
+    } else {
+
+        player.x = 150;
+        player.y = 850;
+
+        walls = [
+            rect(0, 0, WORLD.width, 28),
+            rect(0, WORLD.height - 28, WORLD.width, 28),
+            rect(0, 0, 28, WORLD.height),
+            rect(WORLD.width - 28, 0, 28, WORLD.height),
+
+            /* Main hallway */
+            rect(28, 220, 420, 28),
+            rect(530, 220, 440, 28),
+            rect(1060, 220, 612, 28),
+
+            rect(28, 790, 450, 28),
+            rect(560, 790, 500, 28),
+            rect(1130, 790, 542, 28),
+
+            /* Rooms */
+            rect(450, 28, 28, 360),
+            rect(450, 480, 28, 310),
+
+            rect(980, 28, 28, 320),
+            rect(980, 450, 28, 340),
+
+            rect(1080, 250, 28, 250),
+            rect(1080, 590, 28, 200),
+
+            rect(1380, 28, 28, 260),
+            rect(1380, 390, 28, 400),
+
+            /* Partial collapsed walls */
+            rect(660, 350, 180, 28),
+            rect(660, 350, 28, 180),
+
+            rect(1170, 480, 120, 26),
+            rect(1290, 480, 26, 170)
+        ];
+
+        furniture = [
+            rect(110, 120, 110, 45, "desk"),
+            rect(570, 110, 100, 40, "desk"),
+            rect(1170, 120, 100, 45, "desk"),
+
+            rect(250, 570, 110, 45, "cabinet"),
+            rect(560, 600, 90, 40, "cabinet"),
+            rect(1460, 560, 100, 45, "cabinet")
+        ];
+
+        debrisObjects = [
+            {
+                x: 380,
+                y: 430,
+                w: 80,
+                h: 60,
+                type: "large"
+            },
+            {
+                x: 520,
+                y: 430,
+                w: 65,
+                h: 45,
+                type: "small"
+            },
+            {
+                x: 850,
+                y: 550,
+                w: 95,
+                h: 65,
+                type: "concrete"
+            },
+            {
+                x: 1130,
+                y: 300,
+                w: 85,
+                h: 65,
+                type: "ceiling"
+            },
+            {
+                x: 1420,
+                y: 690,
+                w: 105,
+                h: 70,
+                type: "large"
+            }
+        ];
+
+        exitZone = {
+            x: 1535,
+            y: 340,
+            w: 110,
+            h: 115
+        };
+
+        createLevelTwoSurvivors();
+    }
+}
+
+/* =========================================================
+   SURVIVORS
+========================================================= */
+
+let survivors = [];
+
+function createLevelOneSurvivors() {
+
+    survivors = [
+        {
+            id: "S-01",
+            name: "ANITA",
+            x: 190,
+            y: 270,
+            radius: 17,
+
+            detected: false,
+            rescued: false,
+
+            condition: "normal",
+            hidden: true,
+
+            approach: null,
+            mechanism: null,
+
+            rescueDuration: 2000
+        },
+
+        {
+            id: "S-02",
+            name: "RAHUL",
+            x: 535,
+            y: 720,
+            radius: 17,
+
+            detected: false,
+            rescued: false,
+
+            condition: "normal",
+            hidden: true,
+
+            approach: null,
+            mechanism: null,
+
+            rescueDuration: 2000
+        },
+
+        {
+            id: "S-03",
+            name: "MAYA",
+            x: 1090,
+            y: 300,
+            radius: 17,
+
+            detected: false,
+            rescued: false,
+
+            condition: "normal",
+            hidden: true,
+
+            approach: null,
+            mechanism: null,
+
+            rescueDuration: 2000
+        }
+    ];
+}
+
+function createLevelTwoSurvivors() {
+
+    survivors = [
+
+        /* S-01 NORMAL */
+        {
+            id: "S-01",
+            name: "ANITA",
+            x: 185,
+            y: 150,
+            radius: 18,
+
+            detected: false,
+            rescued: false,
+
+            condition: "normal",
+            hidden: false,
+
+            approach: null,
+            mechanism: null,
+
+            rescueDuration: 2000
+        },
+
+        /* S-02 BEHIND DEBRIS */
+        {
+            id: "S-02",
+            name: "RAHUL",
+            x: 580,
+            y: 465,
+            radius: 18,
+
+            detected: false,
+            rescued: false,
+
+            condition: "direction",
+            hidden: true,
+
+            /*
+               Player must approach from the left.
+            */
+            approach: "left",
+
+            mechanism: null,
+
+            rescueDuration: 2200
+        },
+
+        /* S-03 SMOKE */
+        {
+            id: "S-03",
+            name: "MAYA",
+            x: 1200,
+            y: 360,
+            radius: 18,
+
+            detected: false,
+            rescued: false,
+
+            condition: "smoke",
+            hidden: true,
+
+            approach: null,
+            mechanism: null,
+
+            rescueDuration: 2300
+        },
+
+        /* S-04 MECHANISM */
+        {
+            id: "S-04",
+            name: "ARJUN",
+            x: 1470,
+            y: 700,
+            radius: 18,
+
+            detected: false,
+            rescued: false,
+
+            condition: "mechanism",
+            hidden: true,
+
+            approach: null,
+
+            mechanism: {
+                x: 1370,
+                y: 700,
+                active: false
+            },
+
+            rescueDuration: 2400
+        },
+
+        /* S-05 UNSTABLE */
+        {
+            id: "S-05",
+            name: "PRIYA",
+            x: 820,
+            y: 690,
+            radius: 18,
+
+            detected: false,
+            rescued: false,
+
+            condition: "unstable",
+            hidden: true,
+
+            approach: null,
+            mechanism: null,
+
+            rescueDuration: 3600
+        }
+    ];
+}
+
+/* =========================================================
+   HAZARD MANAGER
+========================================================= */
+
+class HazardManager {
+
+    constructor() {
+
+        this.hazards = [];
+        this.particles = [];
+
+        this.reset();
+    }
+
+    reset() {
+
+        this.hazards = [];
+        this.particles = [];
+
+        if (currentLevel === 1) {
+            this.createLevelOneHazards();
+        } else {
+            this.createLevelTwoHazards();
+        }
+    }
+
+    createLevelOneHazards() {
+
+        this.hazards = [
+            {
+                type: "unstableFloor",
+                x: 340,
+                y: 400,
+                w: 180,
+                h: 100,
+                damage: 0.0,
+                slow: 0.78,
+                warning: true
+            },
+
+            {
+                type: "fire",
+                x: 700,
+                y: 620,
+                w: 95,
+                h: 75,
+                damage: 5,
+                slow: 1,
+                warning: true
+            },
+
+            {
+                type: "smoke",
+                x: 1030,
+                y: 300,
+                w: 180,
+                h: 120,
+                density: 0.35,
+                warning: true
+            },
+
+            {
+                type: "sparks",
+                x: 1160,
+                y: 720,
+                w: 80,
+                h: 70,
+                damage: 4,
+                period: 2.2,
+                phase: 0
+            }
+        ];
+    }
+
+    createLevelTwoHazards() {
+
+        this.hazards = [
+
+            {
+                type: "unstableFloor",
+                x: 300,
+                y: 300,
+                w: 210,
+                h: 120,
+                slow: 0.68,
+                damage: 0.8,
+                warning: true
+            },
+
+            {
+                type: "unstableFloor",
+                x: 720,
+                y: 610,
+                w: 180,
+                h: 125,
+                slow: 0.58,
+                damage: 1.2,
+                warning: true
+            },
+
+            {
+                type: "unstableFloor",
+                x: 1160,
+                y: 590,
+                w: 190,
+                h: 130,
+                slow: 0.65,
+                damage: 1.0,
+                warning: true
+            },
+
+            {
+                type: "fire",
+                x: 330,
+                y: 600,
+                w: 100,
+                h: 85,
+                damage: 4,
+                warning: true
+            },
+
+            {
+                type: "fire",
+                x: 1320,
+                y: 300,
+                w: 100,
+                h: 75,
+                damage: 5,
+                warning: true
+            },
+
+            {
+                type: "smoke",
+                x: 1110,
+                y: 280,
+                w: 250,
+                h: 180,
+                density: 0.58,
+                warning: true
+            },
+
+            {
+                type: "smoke",
+                x: 690,
+                y: 500,
+                w: 230,
+                h: 160,
+                density: 0.35,
+                warning: true
+            },
+
+            {
+                type: "sparks",
+                x: 420,
+                y: 280,
+                w: 85,
+                h: 90,
+                damage: 3,
+                period: 2.4,
+                phase: 0
+            },
+
+            {
+                type: "sparks",
+                x: 1430,
+                y: 500,
+                w: 85,
+                h: 90,
+                damage: 4,
+                period: 1.8,
+                phase: 0.5
+            },
+
+            {
+                type: "panel",
+                x: 1340,
+                y: 650,
+                w: 55,
+                h: 75,
+                warning: true
+            }
+        ];
+    }
+
+    update(dt) {
+
+        for (const h of this.hazards) {
+
+            if (h.type === "sparks") {
+
+                h.phase += dt;
+
+                const cycle =
+                    h.phase %
+                    (h.period || 2);
+
+                h.active =
+                    cycle < 0.45;
+            }
+
+            if (h.type === "smoke") {
+
+                h.drift =
+                    (h.drift || 0) +
+                    dt * 0.2;
+            }
+        }
+
+        this.updateParticles(dt);
+    }
+
+    updateParticles(dt) {
+
+        for (const p of this.particles) {
+
+            p.x += p.vx * dt;
+            p.y += p.vy * dt;
+
+            p.life -= dt;
+
+            p.vy += 15 * dt;
+        }
+
+        this.particles =
+            this.particles.filter(
+                p => p.life > 0
+            );
+    }
+
+    getSmokeDensityAt(x, y) {
+
+        let density = 0;
+
+        for (const h of this.hazards) {
+
+            if (
+                h.type === "smoke" &&
+                pointInRect(x, y, h)
+            ) {
+                density =
+                    Math.max(
+                        density,
+                        h.density
+                    );
+            }
+        }
+
+        return density;
+    }
+
+    getMovementMultiplier(x, y) {
+
+        let multiplier = 1;
+
+        for (const h of this.hazards) {
+
+            if (
+                h.type === "unstableFloor" &&
+                pointInRect(x, y, h)
+            ) {
+                multiplier =
+                    Math.min(
+                        multiplier,
+                        h.slow
+                    );
+            }
+        }
+
+        return multiplier;
+    }
+
+    applyPlayerEffects(dt) {
+
+        if (player.damageCooldown > 0) {
+            player.damageCooldown -= dt;
+        }
+
+        for (const h of this.hazards) {
+
+            if (
+                h.type === "fire" &&
+                circleRectCollision(
+                    player,
+                    h
+                )
+            ) {
+
+                damagePlayer(
+                    h.damage * dt
+                );
+            }
+
+            if (
+                h.type === "sparks" &&
+                h.active &&
+                circleRectCollision(
+                    player,
+                    h
+                )
+            ) {
+
+                damagePlayer(
+                    h.damage * dt
+                );
+            }
+
+            if (
+                h.type === "unstableFloor" &&
+                circleRectCollision(
+                    player,
+                    h
+                )
+            ) {
+
+                damagePlayer(
+                    h.damage * dt
+                );
+            }
+        }
+    }
+
+    damageDebris(amount) {
+
+        damagePlayer(amount);
+    }
+
+    drawWorldHazards(ctx) {
+
+        for (const h of this.hazards) {
+
+            if (h.type === "unstableFloor") {
+                drawUnstableFloor(ctx, h);
+            }
+
+            if (h.type === "fire") {
+                drawFireZone(ctx, h);
+            }
+
+            if (h.type === "smoke") {
+                drawSmokeZone(ctx, h);
+            }
+
+            if (h.type === "sparks") {
+                drawSparkZone(ctx, h);
+            }
+
+            if (h.type === "panel") {
+                drawElectricalPanel(ctx, h);
+            }
+        }
+
+        this.drawParticles(ctx);
+    }
+
+    drawParticles(ctx) {
+
+        for (const p of this.particles) {
+
+            ctx.globalAlpha =
+                Math.max(
+                    0,
+                    Math.min(
+                        1,
+                        p.life
+                    )
+                );
+
+            ctx.fillStyle = "#d4b39a";
+
+            ctx.beginPath();
+            ctx.arc(
+                p.x,
+                p.y,
+                p.size,
+                0,
+                Math.PI * 2
+            );
+
+            ctx.fill();
+        }
+
+        ctx.globalAlpha = 1;
+    }
+
+    getHazardsNearPlayer() {
+
+        return this.hazards.filter(h => {
+
+            const cx =
+                h.x + h.w / 2;
+
+            const cy =
+                h.y + h.h / 2;
+
+            return distance(
+                player.x,
+                player.y,
+                cx,
+                cy
+            ) < 100;
+        });
+    }
+}
+
+const hazardManager = new HazardManager();
+
+/* =========================================================
+   AFTERSHOCK MANAGER
+========================================================= */
+
+class AftershockManager {
+
+    constructor() {
+        this.reset();
+    }
+
+    reset() {
+
+        this.events = [];
+
+        this.current = null;
+
+        this.eventIndex = 0;
+
+        this.missionTime = 0;
+
+        this.buildSchedule();
+    }
+
+    buildSchedule() {
+
+        if (currentLevel === 1) {
+
+            this.events = [
+                {
+                    start: 10,
+                    warning: 3.0,
+                    quake: 1.0,
+                    recovery: 3.5,
+                    intensity: 0.20
+                },
+
+                {
+                    start: 31,
+                    warning: 3.0,
+                    quake: 1.2,
+                    recovery: 4.0,
+                    intensity: 0.28
+                },
+
+                {
+                    start: 53,
+                    warning: 3.5,
+                    quake: 1.5,
+                    recovery: 4.5,
+                    intensity: 0.36
+                }
+            ];
+
+        } else {
+
+            /*
+             * Controlled Level 2 schedule.
+             *
+             * Events do not depend on randomness.
+             * Their timing increases pressure gradually.
+             */
+            this.events = [
+
+                {
+                    start: 8,
+                    warning: 3.5,
+                    quake: 1.2,
+                    recovery: 4.0,
+                    intensity: 0.32
+                },
+
+                {
+                    start: 22,
+                    warning: 3.5,
+                    quake: 1.5,
+                    recovery: 4.5,
+                    intensity: 0.42
+                },
+
+                {
+                    start: 37,
+                    warning: 4.0,
+                    quake: 1.8,
+                    recovery: 5.0,
+                    intensity: 0.54
+                },
+
+                {
+                    start: 52,
+                    warning: 4.0,
+                    quake: 2.0,
+                    recovery: 5.5,
+                    intensity: 0.66
+                },
+
+                {
+                    start: 64,
+                    warning: 4.0,
+                    quake: 2.3,
+                    recovery: 6.0,
+                    intensity: 0.78
+                }
+            ];
+        }
+    }
+
+    update(dt) {
+
+        if (gameState !== "playing") {
+            return;
+        }
+
+        this.missionTime += dt;
+
+        if (!this.current) {
+
+            const next =
+                this.events[this.eventIndex];
+
+            if (
+                next &&
+                this.missionTime >= next.start
+            ) {
+
+                this.current = {
+                    ...next,
+                    elapsed: 0,
+                    phase: "warning"
+                };
+
+                updateComms(
+                    "MAJOR AFTERSHOCK INCOMING"
+                );
+
+                showWarning(
+                    "MAJOR AFTERSHOCK INCOMING"
+                );
+            }
+        }
+
+        if (!this.current) {
+            return;
+        }
+
+        const e = this.current;
+
+        e.elapsed += dt;
+
+        if (
+            e.phase === "warning"
+        ) {
+
+            shakeAmount =
+                Math.max(
+                    shakeAmount,
+                    e.intensity * 1.5
+                );
+
+            if (
+                e.elapsed >= e.warning
+            ) {
+
+                e.phase = "quake";
+                e.elapsed = 0;
+
+                updateComms(
+                    "STRUCTURAL MOVEMENT DETECTED"
+                );
+
+                showWarning(
+                    "AFTERSHOCK — HOLD POSITION"
+                );
+            }
+        }
+
+        else if (
+            e.phase === "quake"
+        ) {
+
+            const progress =
+                Math.min(
+                    1,
+                    e.elapsed / e.quake
+                );
+
+            const pulse =
+                Math.sin(
+                    progress *
+                    Math.PI *
+                    8
+                );
+
+            shakeAmount =
+                e.intensity *
+                (7 + Math.abs(pulse) * 5);
+
+            screenFlash =
+                Math.max(
+                    screenFlash,
+                    e.intensity * 0.13
+                );
+
+            structuralManager.applyAftershock(
+                e.intensity,
+                progress
+            );
+
+            hazardManager.spawnDust(
+                player.x,
+                player.y,
+                Math.ceil(
+                    e.intensity * 5
+                )
+            );
+
+            if (
+                e.elapsed >= e.quake
+            ) {
+
+                e.phase = "recovery";
+                e.elapsed = 0;
+
+                updateComms(
+                    "AFTERSHOCK SUBSIDING"
+                );
+
+                showWarning(
+                    "STRUCTURAL RECOVERY IN PROGRESS"
+                );
+            }
+        }
+
+        else if (
+            e.phase === "recovery"
+        ) {
+
+            shakeAmount *=
+                Math.max(
+                    0,
+                    1 - dt * 2
+                );
+
+            if (
+                e.elapsed >= e.recovery
+            ) {
+
+                shakeAmount = 0;
+
+                this.current = null;
+
+                this.eventIndex++;
+
+                updateComms(
+                    this.eventIndex <
+                    this.events.length
+                        ? "BUILDING INSTABILITY RISING"
+                        : "FINAL STRUCTURAL STATUS: CRITICAL"
+                );
+
+                hideWarning();
+            }
+        }
+    }
+
+    getIntensity() {
+
+        if (!this.current) {
+            return 0;
+        }
+
+        return this.current.intensity;
+    }
+}
+
+const aftershockManager =
+    new AftershockManager();
+
+/* =========================================================
+   STRUCTURAL MOVEMENT
+========================================================= */
+
+class StructuralManager {
+
+    constructor() {
+        this.reset();
+    }
+
+    reset() {
+
+        this.sections = [];
+
+        if (currentLevel === 2) {
+
+            this.sections = [
+                {
+                    baseX: 515,
+                    baseY: 390,
+                    x: 515,
+                    y: 390,
+                    w: 115,
+                    h: 28,
+                    phase: 0
+                },
+
+                {
+                    baseX: 935,
+                    baseY: 420,
+                    x: 935,
+                    y: 420,
+                    w: 120,
+                    h: 28,
+                    phase: 1
+                },
+
+                {
+                    baseX: 1340,
+                    baseY: 470,
+                    x: 1340,
+                    y: 470,
+                    w: 110,
+                    h: 26,
+                    phase: 2
+                }
+            ];
+        }
+    }
+
+    applyAftershock(intensity, progress) {
+
+        for (const s of this.sections) {
+
+            const offset =
+                Math.sin(
+                    progress *
+                    Math.PI *
+                    5 +
+                    s.phase
+                ) *
+                intensity *
+                8;
+
+            s.x =
+                s.baseX + offset;
+
+            s.y =
+                s.baseY +
+                Math.cos(
+                    progress *
+                    Math.PI *
+                    4 +
+                    s.phase
+                ) *
+                intensity *
+                3;
+        }
+    }
+
+    updateRecovery() {
+
+        for (const s of this.sections) {
+
+            s.x +=
+                (s.baseX - s.x) *
+                0.04;
+
+            s.y +=
+                (s.baseY - s.y) *
+                0.04;
+        }
+    }
+
+    draw(ctx) {
+
+        for (const s of this.sections) {
+
+            ctx.save();
+
+            ctx.fillStyle =
+                "rgba(104,110,109,0.95)";
+
+            ctx.fillRect(
+                s.x,
+                s.y,
+                s.w,
+                s.h
+            );
+
+            ctx.strokeStyle =
+                "rgba(255,130,70,0.35)";
+
+            ctx.strokeRect(
+                s.x,
+                s.y,
+                s.w,
+                s.h
+            );
+
+            ctx.restore();
+        }
+    }
+
+    getRects() {
+
+        return this.sections;
+    }
+}
+
+const structuralManager =
+    new StructuralManager();
+
+/* =========================================================
+   AFTERSHOCK DUST
+========================================================= */
+
+HazardManager.prototype.spawnDust =
+    function (x, y, amount) {
+
+        for (let i = 0; i < amount; i++) {
+
+            const angle =
+                Math.random() *
+                Math.PI *
+                2;
+
+            const speed =
+                20 +
+                Math.random() *
+                35;
+
+            this.particles.push({
+                x,
+                y,
+                vx:
+                    Math.cos(angle) *
+                    speed,
+
+                vy:
+                    Math.sin(angle) *
+                    speed,
+
+                size:
+                    2 +
+                    Math.random() *
+                    4,
+
+                life:
+                    0.8 +
+                    Math.random() *
+                    0.7
+            });
+        }
+    };
+
+/* =========================================================
+   COLLISION
+========================================================= */
+
+function circleRectCollision(circle, r) {
+
+    const cx = circle.x;
+    const cy = circle.y;
+
+    const closestX =
+        Math.max(
+            r.x,
+            Math.min(
+                cx,
+                r.x + r.w
+            )
+        );
+
+    const closestY =
+        Math.max(
+            r.y,
+            Math.min(
+                cy,
+                r.y + r.h
+            )
+        );
+
+    const dx =
+        cx - closestX;
+
+    const dy =
+        cy - closestY;
+
+    return (
+        dx * dx +
+        dy * dy
+    ) <
+    (circle.width / 2) *
+    (circle.width / 2);
+}
+
+function pointInRect(x, y, r) {
+
+    return (
+        x >= r.x &&
+        x <= r.x + r.w &&
+        y >= r.y &&
+        y <= r.y + r.h
+    );
+}
+
+function getCollisionRects() {
+
+    return [
+        ...walls,
+        ...furniture,
+        ...debrisObjects,
+        ...structuralManager.getRects()
+    ];
+}
+
+function movePlayer(dx, dy) {
+
+    const multiplier =
+        hazardManager.getMovementMultiplier(
+            player.x,
+            player.y
+        );
+
+    const speed =
+        player.speed *
+        multiplier;
+
+    dx *= speed;
+    dy *= speed;
+
+    let nextX =
+        player.x + dx;
+
+    let nextY =
+        player.y + dy;
+
+    if (!collidesAt(nextX, player.y)) {
+        player.x = nextX;
+    }
+
+    if (!collidesAt(player.x, nextY)) {
+        player.y = nextY;
+    }
+
+    player.x =
+        Math.max(
+            45,
+            Math.min(
+                WORLD.width - 45,
+                player.x
+            )
+        );
+
+    player.y =
+        Math.max(
+            45,
+            Math.min(
+                WORLD.height - 45,
+                player.y
+            )
+        );
+}
+
+function collidesAt(x, y) {
+
+    const test = {
+        x,
+        y,
+        width: player.width,
+        height: player.height
+    };
+
+    for (const r of getCollisionRects()) {
+
+        if (
+            circleRectCollision(
+                test,
+                r
+            )
+        ) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/* =========================================================
+   PLAYER UPDATE
+========================================================= */
+
+function updatePlayer(dt) {
+
+    let dx = 0;
+    let dy = 0;
+
+    if (
+        keys["w"] ||
+        keys["arrowup"]
+    ) {
+        dy -= 1;
+    }
+
+    if (
+        keys["s"] ||
+        keys["arrowdown"]
+    ) {
+        dy += 1;
+    }
+
+    if (
+        keys["a"] ||
+        keys["arrowleft"]
+    ) {
+        dx -= 1;
+        player.facing = "left";
+    }
+
+    if (
+        keys["d"] ||
+        keys["arrowright"]
+    ) {
+        dx += 1;
+        player.facing = "right";
+    }
+
+    const length =
+        Math.hypot(dx, dy);
+
+    player.moving =
+        length > 0;
+
+    if (length > 0) {
+
+        dx /= length;
+        dy /= length;
+
+        if (Math.abs(dx) > 0.1) {
+            player.facing =
+                dx > 0
+                    ? "right"
+                    : "left";
+        }
+
+        movePlayer(dx, dy);
+
+        player.walkTime += dt * 9;
+    } else {
+
+        player.walkTime += dt * 2;
+    }
+
+    hazardManager.applyPlayerEffects(dt);
+
+    updateRescueInteraction(dt);
+
+    if (player.damageCooldown > 0) {
+        playerStatusEl.textContent =
+            "INJURED";
+    } else {
+        playerStatusEl.textContent =
+            "ACTIVE";
+    }
+}
+
+/* =========================================================
+   DAMAGE
+========================================================= */
+
+function damagePlayer(amount) {
+
+    if (
+        player.damageCooldown > 0
+    ) {
+        return;
+    }
+
+    stability =
+        Math.max(
+            0,
+            stability - amount
+        );
+
+    player.damageCooldown =
+        0.25;
+
+    screenFlash =
+        Math.max(
+            screenFlash,
+            0.10
+        );
+
+    if (stability <= 0) {
+
+        finishMission(
+            false,
+            "RESCUE OFFICER STABILITY REACHED ZERO"
+        );
+    }
+}
+
+/* =========================================================
+   RESCUE SYSTEM
+========================================================= */
+
+function getNearbySurvivor() {
+
+    let best = null;
+    let bestDistance = Infinity;
+
+    for (const s of survivors) {
+
+        if (s.rescued) {
+            continue;
+        }
+
+        const d =
+            distance(
+                player.x,
+                player.y,
+                s.x,
+                s.y
+            );
+
+        if (
+            d < 48 &&
+            d < bestDistance
+        ) {
+
+            best = s;
+            bestDistance = d;
+        }
+    }
+
+    return best;
+}
+
+function updateRescueInteraction(dt) {
+
+    const nearby =
+        getNearbySurvivor();
+
+    if (!nearby) {
+
+        interactionPrompt.classList.add(
+            "hidden"
+        );
+
+        rescueState.survivor = null;
+        rescueState.progress = 0;
+
+        return;
+    }
+
+    if (!nearby.detected) {
+
+        return;
+    }
+
+    const condition =
+        checkRescueCondition(
+            nearby
+        );
+
+    if (!condition.allowed) {
+
+        interactionPrompt.classList.remove(
+            "hidden"
+        );
+
+        interactionPrompt.innerHTML =
+            `<span style="color:#ff9c7e">${condition.message}</span>`;
+
+        rescueState.survivor = null;
+        rescueState.progress = 0;
+
+        return;
+    }
+
+    interactionPrompt.classList.remove(
+        "hidden"
+    );
+
+    interactionPrompt.innerHTML =
+        `HOLD <kbd>E</kbd> TO RESCUE`;
+
+    if (
+        keys["e"]
+    ) {
+
+        if (
+            rescueState.survivor !== nearby
+        ) {
+
+            rescueState.survivor =
+                nearby;
+
+            rescueState.progress = 0;
+        }
+
+        rescueState.progress +=
+            dt * 1000;
+
+        const pct =
+            rescueState.progress /
+            nearby.rescueDuration;
+
+        interactionPrompt.innerHTML =
+            `RESCUING ${nearby.id} — ${Math.floor(
+                Math.min(1, pct) * 100
+            )}%`;
+
+        if (
+            rescueState.progress >=
+            nearby.rescueDuration
+        ) {
+
+            completeRescue(
+                nearby
+            );
+        }
+
+    } else {
+
+        rescueState.survivor = null;
+        rescueState.progress = 0;
+    }
+}
+
+function checkRescueCondition(s) {
+
+    if (s.condition === "normal") {
+
+        return {
+            allowed: true
+        };
+    }
+
+    if (s.condition === "direction") {
+
+        /*
+         * Specific approach direction:
+         * player must be on the left side.
+         */
+        if (
+            player.x <
+            s.x - 10
+        ) {
+
+            return {
+                allowed: true
+            };
+        }
+
+        return {
+            allowed: false,
+            message:
+                "APPROACH FROM THE LEFT SIDE"
+        };
+    }
+
+    if (s.condition === "smoke") {
+
+        const smoke =
+            hazardManager.getSmokeDensityAt(
+                s.x,
+                s.y
+            );
+
+        if (
+            smoke > 0
+        ) {
+
+            if (
+                distance(
+                    player.x,
+                    player.y,
+                    s.x,
+                    s.y
+                ) < 70
+            ) {
+
+                return {
+                    allowed: true
+                };
+            }
+
+            return {
+                allowed: false,
+                message:
+                    "ENTER THE SMOKE AREA TO REACH SURVIVOR"
+            };
+        }
+
+        return {
+            allowed: true
+        };
+    }
+
+    if (s.condition === "mechanism") {
+
+        if (
+            s.mechanism.active
+        ) {
+
+            return {
+                allowed: true
+            };
+        }
+
+        return {
+            allowed: false,
+            message:
+                "ACTIVATE THE EMERGENCY MECHANISM FIRST"
+        };
+    }
+
+    if (s.condition === "unstable") {
+
+        return {
+            allowed: true
+        };
+    }
+
+    return {
+        allowed: true
+    };
+}
+
+function completeRescue(s) {
+
+    if (s.rescued) {
+        return;
+    }
+
+    s.rescued = true;
+    s.detected = true;
+
+    rescuedCount++;
+
+    let rescuePoints = 500;
+
+    /*
+     * Difficulty bonuses.
+     */
+    if (s.condition === "unstable") {
+        rescuePoints += 300;
+    }
+
+    if (s.condition === "mechanism") {
+        rescuePoints += 200;
+    }
+
+    if (s.condition === "direction") {
+        rescuePoints += 150;
+    }
+
+    if (s.condition === "smoke") {
+        rescuePoints += 150;
+    }
+
+    addScore(
+        rescuePoints,
+        `RESCUE ${s.id}`
+    );
+
+    hazardsAvoided += 1;
+
+    rescueState.survivor = null;
+    rescueState.progress = 0;
+
+    updateComms(
+        `${s.id} — SURVIVOR RESCUED`
+    );
+
+    showWarning(
+        `SURVIVOR RESCUED — ${s.id}`
+    );
+
+    if (
+        rescuedCount >=
+        survivors.length
+    ) {
+
+        objectiveTextEl.textContent =
+            "ALL SURVIVORS RESCUED — REACH THE EVACUATION ZONE";
+    }
+}
+
+/* =========================================================
+   MECHANISM INTERACTION
+========================================================= */
+
+function updateMechanism() {
+
+    if (currentLevel !== 2) {
+        return;
+    }
+
+    for (const s of survivors) {
+
+        if (
+            s.condition !== "mechanism" ||
+            !s.mechanism ||
+            s.rescued
+        ) {
+            continue;
+        }
+
+        const m =
+            s.mechanism;
+
+        const d =
+            distance(
+                player.x,
+                player.y,
+                m.x,
+                m.y
+            );
+
+        if (
+            !m.active &&
+            d < 55
+        ) {
+
+            if (
+                keys["e"]
+            ) {
+
+                m.active = true;
+
+                addScore(
+                    100,
+                    "EMERGENCY MECHANISM ACTIVATED"
+                );
+
+                updateComms(
+                    "EMERGENCY MECHANISM ONLINE"
+                );
+
+                showWarning(
+                    "ACCESS ROUTE UNLOCKED"
+                );
+            }
+        }
+    }
+}
+
+/* =========================================================
+   SCORE
+========================================================= */
+
+function addScore(points, label) {
+
+    score += points;
+
+    score =
+        Math.max(
+            0,
+            Math.floor(score)
+        );
+
+    scoreEl.textContent =
+        String(score)
+            .padStart(6, "0");
+
+    if (label) {
+        updateComms(
+            `${label} +${points}`
+        );
+    }
+}
+
+/* =========================================================
+   COMMS
+========================================================= */
+
+function updateComms(message) {
+
+    commsMessage = message;
+    commsTextEl.textContent = message;
+    commsTimer = 3;
+}
+
+function updateCommsTimer(dt) {
+
+    if (commsTimer > 0) {
+
+        commsTimer -= dt;
+
+        if (commsTimer <= 0) {
+
+            commsTextEl.textContent =
+                currentLevel === 1
+                    ? "BUILDING INSTABILITY: LOW"
+                    : "BUILDING INSTABILITY: CRITICAL";
+        }
+    }
+}
+
+/* =========================================================
+   WARNING
+========================================================= */
+
+let warningTimer = 0;
+
+function showWarning(text) {
+
+    warningText.textContent = text;
+
+    warningBanner.classList.remove(
+        "hidden"
+    );
+
+    warningTimer = 2.2;
+}
+
+function hideWarning() {
+
+    warningBanner.classList.add(
+        "hidden"
+    );
+}
+
+function updateWarning(dt) {
+
+    if (warningTimer > 0) {
+
+        warningTimer -= dt;
+
+        if (warningTimer <= 0) {
+            hideWarning();
+        }
+    }
+}
+
+/* =========================================================
+   TIMER
+========================================================= */
+
+function updateTimer() {
+
+    const elapsed =
+        (performance.now() -
+            missionStartTime) /
+        1000;
+
+    remainingTime =
+        Math.max(
+            0,
+            LEVEL_CONFIG[currentLevel].time -
+                elapsed
+        );
+
+    timerEl.textContent =
+        Math.ceil(
+            remainingTime
+        );
+
+    if (
+        remainingTime <= 30 &&
+        remainingTime > 15
+    ) {
+
+        timerEl.style.color =
+            "#ffd35c";
+
+    } else if (
+        remainingTime <= 15
+    ) {
+
+        timerEl.style.color =
+            "#ff5b45";
+
+    } else {
+
+        timerEl.style.color =
+            "#ffb35c";
+    }
+
+    if (
+        remainingTime <= 0
+    ) {
+
+        finishMission(
+            false,
+            "TIME EXPIRED"
+        );
+    }
+}
+
+/* =========================================================
+   SURVIVOR DETECTION
+========================================================= */
+
+function updateSurvivorDetection() {
+
+    foundCount = 0;
+
+    const smoke =
+        hazardManager.getSmokeDensityAt(
+            player.x,
+            player.y
+        );
+
+    for (const s of survivors) {
+
+        if (s.rescued) {
+            continue;
+        }
+
+        let detectionRange =
+            currentLevel === 1
+                ? 230
+                : 200;
+
+        /*
+         * Flashlight is essential in Level 2.
+         */
+        if (
+            currentLevel === 2
+        ) {
+
+            detectionRange =
+                player.flashlightRange;
+
+            if (
+                smoke > 0.2
+            ) {
+                detectionRange *=
+                    0.58;
+            }
+        }
+
+        const d =
+            distance(
+                player.x,
+                player.y,
+                s.x,
+                s.y
+            );
+
+        if (
+            d <= detectionRange
+        ) {
+
+            if (
+                !s.detected
+            ) {
+
+                s.detected = true;
+
+                addScore(
+                    50,
+                    `SURVIVOR DETECTED — ${s.id}`
+                );
+
+                showWarning(
+                    `SURVIVOR DETECTED — ${s.id}`
+                );
+            }
+        }
+
+        if (s.detected) {
+            foundCount++;
+        }
+    }
+}
+
+/* =========================================================
+   UPDATE HUD
+========================================================= */
+
+function updateHUD() {
+
+    foundCountEl.textContent =
+        foundCount;
+
+    rescuedCountEl.textContent =
+        rescuedCount;
+
+    remainingCountEl.textContent =
+        Math.max(
+            0,
+            survivors.length -
+                rescuedCount
+        );
+
+    stabilityText.textContent =
+        `${Math.round(stability)}%`;
+
+    stabilityBar.style.width =
+        `${stability}%`;
+
+    if (
+        stability > 60
+    ) {
+
+        stabilityBar.style.background =
+            "#64e39a";
+
+    } else if (
+        stability > 30
+    ) {
+
+        stabilityBar.style.background =
+            "#ffd35c";
+
+    } else {
+
+        stabilityBar.style.background =
+            "#ff493d";
+    }
+
+    updateSurvivorList();
+
+    const smoke =
+        hazardManager.getSmokeDensityAt(
+            player.x,
+            player.y
+        );
+
+    if (
+        smoke > 0.25
+    ) {
+
+        visibilityWarning.classList.remove(
+            "hidden"
+        );
+
+    } else {
+
+        visibilityWarning.classList.add(
+            "hidden"
+        );
+    }
+}
+
+function updateSurvivorList() {
+
+    survivorMissionList.innerHTML = "";
+
+    for (const s of survivors) {
+
+        const div =
+            document.createElement(
+                "div"
+            );
+
+        div.className =
+            "survivor-item";
+
+        if (s.rescued) {
+            div.classList.add(
+                "rescued"
+            );
+        } else if (
+            s.detected
+        ) {
+            div.classList.add(
+                "found"
+            );
+        }
+
+        if (
+            s.condition === "unstable" &&
+            !s.rescued
+        ) {
+            div.classList.add(
+                "danger"
+            );
+        }
+
+        let conditionText = "";
+
+        if (s.rescued) {
+            conditionText =
+                "RESCUED";
+        } else if (!s.detected) {
+            conditionText =
+                "UNKNOWN";
+        } else {
+
+            switch (
+                s.condition
+            ) {
+
+                case "normal":
+                    conditionText =
+                        "READY";
+                    break;
+
+                case "direction":
+                    conditionText =
+                        "DEBRIS";
+                    break;
+
+                case "smoke":
+                    conditionText =
+                        "SMOKE";
+                    break;
+
+                case "mechanism":
+                    conditionText =
+                        s.mechanism.active
+                            ? "ACCESS OPEN"
+                            : "MECHANISM";
+                    break;
+
+                case "unstable":
+                    conditionText =
+                        "CRITICAL";
+                    break;
+            }
+        }
+
+        div.innerHTML = `
+            <span class="sid">${s.id}</span>
+            <span>${s.name}</span>
+            <span>${conditionText}</span>
+        `;
+
+        survivorMissionList.appendChild(
+            div
+        );
+    }
+}
+
+/* =========================================================
+   EVACUATION
+========================================================= */
+
+function checkEvacuation() {
+
+    if (
+        !exitZone
+    ) {
+        return;
+    }
+
+    if (
+        circleRectCollision(
+            player,
+            exitZone
+        )
+    ) {
+
+        if (
+            rescuedCount >=
+            survivors.length
+        ) {
+
+            const timeBonus =
+                Math.floor(
+                    remainingTime *
+                    20
+                );
+
+            addScore(
+                1000 +
+                    timeBonus,
+                "SAFE EVACUATION"
+            );
+
+            finishMission(
+                true,
+                "ALL SURVIVORS EVACUATED SUCCESSFULLY"
+            );
+
+        } else {
+
+            objectiveTextEl.textContent =
+                `RESCUE ${
+                    survivors.length -
+                    rescuedCount
+                } MORE SURVIVOR(S)`;
+        }
+    }
+}
+
+/* =========================================================
+   MISSION OUTCOME
+========================================================= */
+
+function finishMission(
+    won,
+    reason
+) {
+
+    if (
+        gameState === "outcome"
+    ) {
+        return;
+    }
+
+    gameState = "outcome";
+    missionPaused = true;
+
+    hideAllScreens();
+
+    if (
+        currentLevel === 1
+    ) {
+        level1Score = score;
+    }
+
+    const rescuedRatio =
+        survivors.length > 0
+            ? rescuedCount /
+              survivors.length
+            : 0;
+
+    const efficiency =
+        Math.round(
+            rescuedRatio *
+                100
+        );
+
+    let grade = "C";
+
+    if (won) {
+
+        if (
+            efficiency >= 100 &&
+            remainingTime >= 25 &&
+            stability >= 75
+        ) {
+            grade = "S";
+
+        } else if (
+            efficiency >= 100 &&
+            remainingTime >= 15
+        ) {
+            grade = "A";
+
+        } else if (
+            efficiency >= 80
+        ) {
+            grade = "B";
+
+        } else {
+            grade = "C";
+        }
+
+    } else {
+
+        if (
+            rescuedRatio >= 0.8
+        ) {
+            grade = "C";
+        } else if (
+            rescuedRatio >= 0.5
+        ) {
+            grade = "D";
+        } else {
+            grade = "F";
+        }
+    }
+
+    document.getElementById(
+        "outcomeStatus"
+    ).textContent =
+        won
+            ? "MISSION ACCOMPLISHED"
+            : "MISSION FAILED";
+
+    document
+        .getElementById(
+            "outcomeStatus"
+        )
+        .classList.toggle(
+            "failed",
+            !won
+        );
+
+    document.getElementById(
+        "outcomeTitle"
+    ).textContent =
+        won
+            ? "EVACUATION COMPLETE"
+            : "RESCUE OPERATION TERMINATED";
+
+    document.getElementById(
+        "outcomeReason"
+    ).textContent =
+        reason;
+
+    document.getElementById(
+        "outcomeRescued"
+    ).textContent =
+        `${rescuedCount} / ${survivors.length}`;
+
+    document.getElementById(
+        "outcomeScore"
+    ).textContent =
+        score.toLocaleString();
+
+    document.getElementById(
+        "outcomeTime"
+    ).textContent =
+        won
+            ? `${Math.ceil(
+                remainingTime
+            )}s`
+            : `${Math.floor(
+                LEVEL_CONFIG[currentLevel].time -
+                remainingTime
+            )}s`;
+
+    document.getElementById(
+        "outcomeHazards"
+    ).textContent =
+        hazardsAvoided;
+
+    document.getElementById(
+        "outcomeEfficiency"
+    ).textContent =
+        `${efficiency}%`;
+
+    document.getElementById(
+        "outcomeGrade"
+    ).textContent =
+        grade;
+
+    showScreen("outcome");
+}
+
+/* =========================================================
+   DRAWING
+========================================================= */
+
+let camera = {
+    x: 0,
+    y: 0
+};
+
+function updateCamera() {
+
+    const targetX =
+        player.x -
+        window.innerWidth /
+            2;
+
+    const targetY =
+        player.y -
+        window.innerHeight /
+            2;
+
+    camera.x +=
+        (
+            targetX -
+            camera.x
+        ) *
+        0.08;
+
+    camera.y +=
+        (
+            targetY -
+            camera.y
+        ) *
+        0.08;
+
+    camera.x =
+        Math.max(
+            0,
+            Math.min(
+                WORLD.width -
+                    window.innerWidth,
+                camera.x
+            )
+        );
+
+    camera.y =
+        Math.max(
+            0,
+            Math.min(
+                WORLD.height -
+                    window.innerHeight,
+                camera.y
+            )
+        );
+}
+
+function drawGame() {
+
+    const w =
+        window.innerWidth;
+
+    const h =
+        window.innerHeight;
+
+    ctx.clearRect(
+        0,
+        0,
+        w,
+        h
+    );
+
+    let sx = 0;
+    let sy = 0;
+
+    if (
+        shakeAmount > 0
+    ) {
+
+        sx =
+            (
+                Math.random() -
+                0.5
+            ) *
+            shakeAmount;
+
+        sy =
+            (
+                Math.random() -
+                0.5
+            ) *
+            shakeAmount;
+    }
+
+    ctx.save();
+
+    ctx.translate(
+        -camera.x + sx,
+        -camera.y + sy
+    );
+
+    drawWorldBackground();
+
+    drawWalls();
+
+    drawFurniture();
+
+    drawDebris();
+
+    structuralManager.draw(ctx);
+
+    hazardManager.drawWorldHazards(ctx);
+
+    drawSurvivors();
+
+    drawExit();
+
+    drawPlayer();
+
+    drawMechanisms();
+
+    ctx.restore();
+
+    drawVisibilityOverlay();
+
+    drawScreenFlash();
+
+    drawVignette();
+}
+
+/* =========================================================
+   WORLD BACKGROUND
+========================================================= */
+
+function drawWorldBackground() {
+
+    ctx.fillStyle =
+        "#101719";
+
+    ctx.fillRect(
+        0,
+        0,
+        WORLD.width,
+        WORLD.height
+    );
+
+    /*
+     * Floor tiles.
+     */
+    ctx.strokeStyle =
+        "rgba(255,255,255,0.025)";
+
+    ctx.lineWidth = 1;
+
+    const grid = 40;
+
+    for (
+        let x = 0;
+        x < WORLD.width;
+        x += grid
+    ) {
+
+        ctx.beginPath();
+
+        ctx.moveTo(
+            x,
+            0
+        );
+
+        ctx.lineTo(
+            x,
+            WORLD.height
+        );
+
+        ctx.stroke();
+    }
+
+    for (
+        let y = 0;
+        y < WORLD.height;
+        y += grid
+    ) {
+
+        ctx.beginPath();
+
+        ctx.moveTo(
+            0,
+            y
+        );
+
+        ctx.lineTo(
+            WORLD.width,
+            y
+        );
+
+        ctx.stroke();
+    }
+
+    /*
+     * Damaged floor patches.
+     */
+    for (
+        let i = 0;
+        i < 18;
+        i++
+    ) {
+
+        const x =
+            70 +
+            ((i * 241) %
+                1450);
+
+        const y =
+            70 +
+            ((i * 173) %
+                800);
+
+        ctx.fillStyle =
+            "rgba(80,70,60,0.08)";
+
+        ctx.fillRect(
+            x,
+            y,
+            60 + (i % 3) * 20,
+            30 + (i % 4) * 15
+        );
+    }
+}
+
+/* =========================================================
+   WALLS
+========================================================= */
+
+function drawWalls() {
+
+    for (const r of walls) {
+
+        ctx.fillStyle =
+            "#293136";
+
+        ctx.fillRect(
+            r.x,
+            r.y,
+            r.w,
+            r.h
+        );
+
+        ctx.strokeStyle =
+            "rgba(255,140,70,0.17)";
+
+        ctx.strokeRect(
+            r.x,
+            r.y,
+            r.w,
+            r.h
+        );
+    }
+
+    /*
+     * Wall cracks.
+     */
+    ctx.strokeStyle =
+        "rgba(150,150,140,0.22)";
+
+    ctx.lineWidth = 2;
+
+    const cracks = [
+        [350, 70, 390, 120],
+        [700, 250, 740, 300],
+        [1110, 90, 1150, 145],
+        [1500, 230, 1550, 280],
+        [350, 850, 410, 900],
+        [1200, 850, 1250, 900]
+    ];
+
+    for (const c of cracks) {
+
+        ctx.beginPath();
+
+        ctx.moveTo(
+            c[0],
+            c[1]
+        );
+
+        ctx.lineTo(
+            c[2],
+            c[3]
+        );
+
+        ctx.stroke();
+    }
+}
+
+/* =========================================================
+   FURNITURE
+========================================================= */
+
+function drawFurniture() {
+
+    for (const f of furniture) {
+
+        if (
+            f.type === "desk"
+        ) {
+
+            ctx.fillStyle =
+                "#353b3c";
+
+            ctx.fillRect(
+                f.x,
+                f.y,
+                f.w,
+                f.h
+            );
+
+            ctx.fillStyle =
+                "#22282a";
+
+            ctx.fillRect(
+                f.x + 7,
+                f.y + f.h,
+                8,
+                20
+            );
+
+            ctx.fillRect(
+                f.x +
+                    f.w -
+                    15,
+                f.y + f.h,
+                8,
+                20
+            );
+
+        } else {
+
+            ctx.fillStyle =
+                "#404646";
+
+            ctx.fillRect(
+                f.x,
+                f.y,
+                f.w,
+                f.h
+            );
+
+            ctx.strokeStyle =
+                "rgba(255,255,255,0.08)";
+
+            ctx.strokeRect(
+                f.x,
+                f.y,
+                f.w,
+                f.h
+            );
+        }
+    }
+}
+
+/* =========================================================
+   DEBRIS
+========================================================= */
+
+function drawDebris() {
+
+    for (const d of debrisObjects) {
+
+        let color =
+            "#5d5b55";
+
+        if (
+            d.type === "small"
+        ) {
+            color =
+                "#777169";
+        }
+
+        if (
+            d.type === "large"
+        ) {
+            color =
+                "#4b4a46";
+        }
+
+        if (
+            d.type === "ceiling"
+        ) {
+            color =
+                "#69665e";
+        }
+
+        ctx.fillStyle =
+            color;
+
+        ctx.fillRect(
+            d.x,
+            d.y,
+            d.w,
+            d.h
+        );
+
+        ctx.strokeStyle =
+            "rgba(255,140,80,0.22)";
+
+        ctx.strokeRect(
+            d.x,
+            d.y,
+            d.w,
+            d.h
+        );
+
+        /*
+         * Debris highlight.
+         */
+        ctx.strokeStyle =
+            "rgba(255,255,255,0.08)";
+
+        ctx.beginPath();
+
+        ctx.moveTo(
+            d.x + 5,
+            d.y + 7
+        );
+
+        ctx.lineTo(
+            d.x + d.w - 5,
+            d.y + d.h - 8
+        );
+
+        ctx.stroke();
+    }
+}
+
+/* =========================================================
+   EXIT
+========================================================= */
+
+function drawExit() {
+
+    if (!exitZone) {
+        return;
+    }
+
+    const active =
+        rescuedCount >=
+        survivors.length;
+
+    ctx.save();
+
+    ctx.fillStyle =
+        active
+            ? "rgba(70,230,150,0.13)"
+            : "rgba(255,100,50,0.08)";
+
+    ctx.fillRect(
+        exitZone.x,
+        exitZone.y,
+        exitZone.w,
+        exitZone.h
+    );
+
+    ctx.strokeStyle =
+        active
+            ? "#64e39a"
+            : "#8a5142";
+
+    ctx.lineWidth = 3;
+
+    ctx.strokeRect(
+        exitZone.x,
+        exitZone.y,
+        exitZone.w,
+        exitZone.h
+    );
+
+    ctx.fillStyle =
+        active
+            ? "#64e39a"
+            : "#9a6a5c";
+
+    ctx.font =
+        "900 10px Segoe UI";
+
+    ctx.textAlign =
+        "center";
+
+    ctx.fillText(
+        active
+            ? "EVACUATION"
+            : "EXIT",
+        exitZone.x +
+            exitZone.w / 2,
+        exitZone.y +
+            exitZone.h / 2
+    );
+
+    ctx.restore();
+}
+
+/* =========================================================
+   SURVIVORS DRAW
+========================================================= */
+
+function drawSurvivors() {
+
+    for (const s of survivors) {
+
+        if (s.rescued) {
+            continue;
+        }
+
+        /*
+         * Survivors outside detection range
+         * are hidden in darkness.
+         */
+        if (
+            currentLevel === 2 &&
+            !s.detected
+        ) {
+
+            continue;
+        }
+
+        const pulse =
+            1 +
+            Math.sin(
+                performance.now() /
+                180
+            ) *
+            0.15;
+
+        ctx.save();
+
+        ctx.translate(
+            s.x,
+            s.y
+        );
+
+        ctx.scale(
+            pulse,
+            pulse
+        );
+
+        /*
+         * Rescue marker.
+         */
+        ctx.beginPath();
+
+        ctx.arc(
+            0,
+            0,
+            27,
+            0,
+            Math.PI * 2
+        );
+
+        ctx.strokeStyle =
+            s.condition === "unstable"
+                ? "rgba(255,75,55,0.75)"
+                : "rgba(255,170,70,0.75)";
+
+        ctx.lineWidth = 2;
+
+        ctx.stroke();
+
+        /*
+         * Person.
+         */
+        ctx.fillStyle =
+            "#d6a17e";
+
+        ctx.beginPath();
+
+        ctx.arc(
+            0,
+            -8,
+            7,
+            0,
+            Math.PI * 2
+        );
+
+        ctx.fill();
+
+        ctx.fillStyle =
+            s.condition === "unstable"
+                ? "#8c3c35"
+                : "#4f7b88";
+
+        ctx.fillRect(
+            -9,
+            0,
+            18,
+            15
+        );
+
+        /*
+         * Condition icon.
+         */
+        ctx.fillStyle =
+            "#ffffff";
+
+        ctx.font =
+            "900 8px Segoe UI";
+
+        ctx.textAlign =
+            "center";
+
+        let icon =
+            "!";
+
+        if (
+            s.condition === "normal"
+        ) {
+            icon = "+";
+        }
+
+        if (
+            s.condition === "direction"
+        ) {
+            icon = "←";
+        }
+
+        if (
+            s.condition === "smoke"
+        ) {
+            icon = "S";
+        }
+
+        if (
+            s.condition === "mechanism"
+        ) {
+            icon = "M";
+        }
+
+        if (
+            s.condition === "unstable"
+        ) {
+            icon = "!";
+        }
+
+        ctx.fillText(
+            icon,
+            0,
+            5
+        );
+
+        ctx.restore();
+
+        /*
+         * ID label.
+         */
+        ctx.save();
+
+        ctx.fillStyle =
+            "rgba(3,7,9,0.88)";
+
+        const label =
+            `${s.id}  ${s.name}`;
+
+        ctx.font =
+            "900 9px Segoe UI";
+
+        const width =
+            ctx.measureText(
+                label
+            ).width + 12;
+
+        ctx.fillRect(
+            s.x -
+                width / 2,
+            s.y - 47,
+            width,
+            15
+        );
+
+        ctx.fillStyle =
+            "#f1b86e";
+
+        ctx.textAlign =
+            "center";
+
+        ctx.fillText(
+            label,
+            s.x,
+            s.y - 36
+        );
+
+        ctx.restore();
+    }
+}
+
+/* =========================================================
+   MECHANISM DRAW
+========================================================= */
+
+function drawMechanisms() {
+
+    for (const s of survivors) {
+
+        if (
+            !s.mechanism ||
+            s.rescued
+        ) {
+            continue;
+        }
+
+        const m =
+            s.mechanism;
+
+        ctx.save();
+
+        ctx.translate(
+            m.x,
+            m.y
+        );
+
+        ctx.fillStyle =
+            m.active
+                ? "#244c42"
+                : "#3e3028";
+
+        ctx.fillRect(
+            -17,
+            -23,
+            34,
+            46
+        );
+
+        ctx.strokeStyle =
+            m.active
+                ? "#64e39a"
+                : "#ff9c50";
+
+        ctx.lineWidth = 2;
+
+        ctx.strokeRect(
+            -17,
+            -23,
+            34,
+            46
+        );
+
+        ctx.fillStyle =
+            m.active
+                ? "#64e39a"
+                : "#ff684d";
+
+        ctx.beginPath();
+
+        ctx.arc(
+            0,
+            -6,
+            5,
+            0,
+            Math.PI * 2
+        );
+
+        ctx.fill();
+
+        ctx.fillStyle =
+            "#aab7ba";
+
+        ctx.font =
+            "900 7px Segoe UI";
+
+        ctx.textAlign =
+            "center";
+
+        ctx.fillText(
+            m.active
+                ? "ONLINE"
+                : "EMERGENCY",
+            0,
+            12
+        );
+
+        ctx.restore();
+    }
+}
+
+/* =========================================================
+   PLAYER DRAW
+========================================================= */
+
+function drawPlayer() {
+
+    const bob =
+        player.moving
+            ? Math.sin(
+                player.walkTime
+            ) * 2
+            : Math.sin(
+                player.walkTime * 0.5
+            ) * 0.8;
+
+    ctx.save();
+
+    ctx.translate(
+        player.x,
+        player.y + bob
+    );
+
+    /*
+     * Shadow.
+     */
+    ctx.fillStyle =
+        "rgba(0,0,0,0.45)";
+
+    ctx.beginPath();
+
+    ctx.ellipse(
+        0,
+        14,
+        17,
+        7,
+        0,
+        0,
+        Math.PI * 2
+    );
+
+    ctx.fill();
+
+    /*
+     * Boots.
+     */
+    ctx.fillStyle =
+        "#151a1c";
+
+    ctx.fillRect(
+        -9,
+        10,
+        7,
+        9
+    );
+
+    ctx.fillRect(
+        2,
+        10,
+        7,
+        9
+    );
+
+    /*
+     * Legs.
+     */
+    ctx.fillStyle =
+        "#263238";
+
+    ctx.fillRect(
+        -8,
+        2,
+        7,
+        12
+    );
+
+    ctx.fillRect(
+        2,
+        2,
+        7,
+        12
+    );
+
+    /*
+     * Body.
+     */
+    ctx.fillStyle =
+        "#d88638";
+
+    ctx.fillRect(
+        -12,
+        -15,
+        24,
+        21
+    );
+
+    /*
+     * Reflective strips.
+     */
+    ctx.fillStyle =
+        "#f1dca2";
+
+    ctx.fillRect(
+        -12,
+        -5,
+        24,
+        3
+    );
+
+    /*
+     * Arms.
+     */
+    ctx.fillStyle =
+        "#c97838";
+
+    ctx.fillRect(
+        -17,
+        -12,
+        6,
+        18
+    );
+
+    ctx.fillRect(
+        11,
+        -12,
+        6,
+        18
+    );
+
+    /*
+     * Head.
+     */
+    ctx.fillStyle =
+        "#b97850";
+
+    ctx.beginPath();
+
+    ctx.arc(
+        0,
+        -23,
+        8,
+        0,
+        Math.PI * 2
+    );
+
+    ctx.fill();
+
+    /*
+     * Helmet.
+     */
+    ctx.fillStyle =
+        "#e48b36";
+
+    ctx.beginPath();
+
+    ctx.arc(
+        0,
+        -25,
+        9,
+        Math.PI,
+        Math.PI * 2
+    );
+
+    ctx.fill();
+
+    /*
+     * Helmet visor.
+     */
+    ctx.fillStyle =
+        "#243b43";
+
+    ctx.fillRect(
+        -7,
+        -25,
+        14,
+        4
+    );
+
+    /*
+     * Radio.
+     */
+    ctx.fillStyle =
+        "#222d31";
+
+    ctx.fillRect(
+        10,
+        -10,
+        5,
+        8
+    );
+
+    /*
+     * Flashlight.
+     */
+    ctx.save();
+
+    if (
+        player.facing === "right"
+    ) {
+
+        ctx.translate(
+            18,
+            -8
+        );
+
+        ctx.rotate(
+            0.05
+        );
+
+    } else {
+
+        ctx.translate(
+            -18,
+            -8
+        );
+
+        ctx.rotate(
+            Math.PI -
+                0.05
+        );
+    }
+
+    ctx.fillStyle =
+        "#c6d1d3";
+
+    ctx.fillRect(
+        -3,
+        -2,
+        14,
+        4
+    );
+
+    ctx.fillStyle =
+        "#fff1a3";
+
+    ctx.beginPath();
+
+    ctx.arc(
+        12,
+        0,
+        3,
+        0,
+        Math.PI * 2
+    );
+
+    ctx.fill();
+
+    ctx.restore();
+
+    ctx.restore();
+}
+
+/* =========================================================
+   VISIBILITY
+========================================================= */
+
+function drawVisibilityOverlay() {
+
+    if (
+        gameState !== "playing" &&
+        gameState !== "paused"
+    ) {
+        return;
+    }
+
+    const w =
+        window.innerWidth;
+
+    const h =
+        window.innerHeight;
+
+    const smoke =
+        hazardManager.getSmokeDensityAt(
+            player.x,
+            player.y
+        );
+
+    /*
+     * Level 1 remains relatively visible.
+     * Level 2 uses stronger flashlight darkness.
+     */
+    let darkness =
+        currentLevel === 2
+            ? 0.62
+            : 0.15;
+
+    darkness +=
+        smoke * 0.18;
+
+    darkness =
+        Math.min(
+            0.78,
+            darkness
+        );
+
+    ctx.save();
+
+    /*
+     * Dark environment.
+     */
+    ctx.fillStyle =
+        `rgba(1,4,7,${darkness})`;
+
+    ctx.fillRect(
+        0,
+        0,
+        w,
+        h
+    );
+
+    /*
+     * Flashlight.
+     */
+    const px =
+        player.x -
+        camera.x;
+
+    const py =
+        player.y -
+        camera.y;
+
+    const range =
+        player.flashlightRange;
+
+    const gradient =
+        ctx.createRadialGradient(
+            px,
+            py,
+            30,
+            px,
+            py,
+            range
+        );
+
+    gradient.addColorStop(
+        0,
+        "rgba(255,245,190,0.38)"
+    );
+
+    gradient.addColorStop(
+        0.35,
+        "rgba(255,240,180,0.18)"
+    );
+
+    gradient.addColorStop(
+        0.75,
+        "rgba(255,235,180,0.06)"
+    );
+
+    gradient.addColorStop(
+        1,
+        "rgba(255,235,180,0)"
+    );
+
+    /*
+     * Screen-space flashlight circle.
+     */
+    ctx.globalCompositeOperation =
+        "lighter";
+
+    ctx.fillStyle =
+        gradient;
+
+    ctx.beginPath();
+
+    ctx.arc(
+        px,
+        py,
+        range,
+        0,
+        Math.PI * 2
+    );
+
+    ctx.fill();
+
+    ctx.globalCompositeOperation =
+        "source-over";
+
+    /*
+     * Soft smoke layer.
+     */
+    if (
+        smoke > 0
+    ) {
+
+        ctx.fillStyle =
+            `rgba(155,150,140,${
+                0.05 +
+                smoke * 0.10
+            })`;
+
+        ctx.fillRect(
+            0,
+            0,
+            w,
+            h
+        );
+    }
+
+    ctx.restore();
+}
+
+/* =========================================================
+   SCREEN EFFECTS
+========================================================= */
+
+function drawScreenFlash() {
+
+    if (
+        screenFlash <= 0
+    ) {
+        return;
+    }
+
+    ctx.fillStyle =
+        `rgba(255,190,120,${screenFlash})`;
+
+    ctx.fillRect(
+        0,
+        0,
+        window.innerWidth,
+        window.innerHeight
+    );
+
+    screenFlash *= 0.90;
+}
+
+function drawVignette() {
+
+    const w =
+        window.innerWidth;
+
+    const h =
+        window.innerHeight;
+
+    const gradient =
+        ctx.createRadialGradient(
+            w / 2,
+            h / 2,
+            Math.min(
+                w,
+                h
+            ) * 0.25,
+
+            w / 2,
+            h / 2,
+            Math.max(
+                w,
+                h
+            ) * 0.72
+        );
+
+    gradient.addColorStop(
+        0,
+        "rgba(0,0,0,0)"
+    );
+
+    gradient.addColorStop(
+        1,
+        "rgba(0,0,0,0.45)"
+    );
+
+    ctx.fillStyle =
+        gradient;
+
+    ctx.fillRect(
+        0,
+        0,
+        w,
+        h
+    );
+}
+
+/* =========================================================
+   HAZARD DRAWING
+========================================================= */
+
+function drawUnstableFloor(
+    ctx,
+    h
+) {
+
+    ctx.save();
+
+    ctx.fillStyle =
+        "rgba(160,100,65,0.13)";
+
+    ctx.fillRect(
+        h.x,
+        h.y,
+        h.w,
+        h.h
+    );
+
+    ctx.strokeStyle =
+        "rgba(255,170,80,0.55)";
+
+    ctx.setLineDash([
+        8,
+        7
+    ]);
+
+    ctx.strokeRect(
+        h.x,
+        h.y,
+        h.w,
+        h.h
+    );
+
+    ctx.setLineDash([]);
+
+    ctx.fillStyle =
+        "rgba(255,180,90,0.65)";
+
+    ctx.font =
+        "900 8px Segoe UI";
+
+    ctx.textAlign =
+        "center";
+
+    ctx.fillText(
+        "UNSTABLE FLOOR",
+        h.x + h.w / 2,
+        h.y + h.h / 2
+    );
+
+    ctx.restore();
+}
+
+function drawFireZone(
+    ctx,
+    h
+) {
+
+    ctx.save();
+
+    ctx.fillStyle =
+        "rgba(255,70,25,0.16)";
+
+    ctx.fillRect(
+        h.x,
+        h.y,
+        h.w,
+        h.h
+    );
+
+    ctx.strokeStyle =
+        "rgba(255,90,40,0.8)";
+
+    ctx.strokeRect(
+        h.x,
+        h.y,
+        h.w,
+        h.h
+    );
+
+    const time =
+        performance.now() /
+        180;
+
+    for (
+        let i = 0;
+        i < 5;
+        i++
+    ) {
+
+        const x =
+            h.x +
+            h.w *
+                (0.15 +
+                i * 0.17);
+
+        const y =
+            h.y +
+            h.h *
+                0.75;
+
+        const flame =
+            10 +
+            Math.sin(
+                time +
+                i
+            ) *
+            5;
+
+        ctx.fillStyle =
+            "#ff9b35";
+
+        ctx.beginPath();
+
+        ctx.moveTo(
+            x,
+            y
+        );
+
+        ctx.quadraticCurveTo(
+            x - 8,
+            y - flame,
+            x,
+            y - flame - 4
+        );
+
+        ctx.quadraticCurveTo(
+            x + 9,
+            y - flame,
+            x,
+            y
+        );
+
+        ctx.fill();
+    }
+
+    ctx.restore();
+}
+
+function drawSmokeZone(
+    ctx,
+    h
+) {
+
+    ctx.save();
+
+    const drift =
+        h.drift ||
+        0;
+
+    const gradient =
+        ctx.createRadialGradient(
+            h.x +
+                h.w / 2 +
+                Math.sin(drift) *
+                12,
+
+            h.y +
+                h.h / 2,
+
+            10,
+
+            h.x +
+                h.w / 2,
+
+            h.y +
+                h.h / 2,
+
+            Math.max(
+                h.w,
+                h.h
+            ) / 1.5
+        );
+
+    gradient.addColorStop(
+        0,
+        `rgba(185,185,180,${
+            0.25 *
+            h.density
+        })`
+    );
+
+    gradient.addColorStop(
+        1,
+        "rgba(130,130,125,0)"
+    );
+
+    ctx.fillStyle =
+        gradient;
+
+    ctx.fillRect(
+        h.x - 20,
+        h.y - 20,
+        h.w + 40,
+        h.h + 40
+    );
+
+    ctx.strokeStyle =
+        "rgba(180,180,170,0.2)";
+
+    ctx.setLineDash([
+        5,
+        8
+    ]);
+
+    ctx.strokeRect(
+        h.x,
+        h.y,
+        h.w,
+        h.h
+    );
+
+    ctx.setLineDash([]);
+
+    ctx.restore();
+}
+
+function drawSparkZone(
+    ctx,
+    h
+) {
+
+    ctx.save();
+
+    ctx.fillStyle =
+        "rgba(80,170,210,0.08)";
+
+    ctx.fillRect(
+        h.x,
+        h.y,
+        h.w,
+        h.h
+    );
+
+    ctx.strokeStyle =
+        "rgba(70,200,255,0.45)";
+
+    ctx.strokeRect(
+        h.x,
+        h.y,
+        h.w,
+        h.h
+    );
+
+    if (
+        h.active
+    ) {
+
+        for (
+            let i = 0;
+            i < 5;
+            i++
+        ) {
+
+            const x =
+                h.x +
+                Math.random() *
+                h.w;
+
+            const y =
+                h.y +
+                Math.random() *
+                h.h;
+
+            ctx.strokeStyle =
+                "#8feaff";
+
+            ctx.lineWidth = 2;
+
+            ctx.beginPath();
+
+            ctx.moveTo(
+                x,
+                y
+            );
+
+            ctx.lineTo(
+                x + 7,
+                y - 10
+            );
+
+            ctx.lineTo(
+                x + 3,
+                y - 16
+            );
+
+            ctx.stroke();
+        }
+    }
+
+    ctx.restore();
+}
+
+function drawElectricalPanel(
+    ctx,
+    h
+) {
+
+    ctx.save();
+
+    ctx.fillStyle =
+        "#30383b";
+
+    ctx.fillRect(
+        h.x,
+        h.y,
+        h.w,
+        h.h
+    );
+
+    ctx.strokeStyle =
+        "#ff8055";
+
+    ctx.strokeRect(
+        h.x,
+        h.y,
+        h.w,
+        h.h
+    );
+
+    ctx.fillStyle =
+        "#e75b42";
+
+    ctx.beginPath();
+
+    ctx.arc(
+        h.x +
+            h.w / 2,
+        h.y + 13,
+        4,
+        0,
+        Math.PI * 2
+    );
+
+    ctx.fill();
+
+    ctx.fillStyle =
+        "#ffbc65";
+
+    ctx.font =
+        "900 7px Segoe UI";
+
+    ctx.textAlign =
+        "center";
+
+    ctx.fillText(
+        "POWER",
+        h.x +
+            h.w / 2,
+        h.y + 31
+    );
+
+    ctx.fillText(
+        "FAULT",
+        h.x +
+            h.w / 2,
+        h.y + 42
+    );
+
+    ctx.restore();
+}
+
+/* =========================================================
+   UTILITIES
+========================================================= */
+
+function distance(
+    x1,
+    y1,
+    x2,
+    y2
+) {
+
+    return Math.hypot(
+        x2 - x1,
+        y2 - y1
+    );
+}
+
+/* =========================================================
+   UPDATE LOOP
+========================================================= */
+
+function update(dt) {
+
+    if (
+        gameState === "transition"
+    ) {
+
+        updateTransition(dt);
+        return;
+    }
+
+    if (
+        gameState !== "playing"
+    ) {
+
+        return;
+    }
+
+    updateTimer();
+
+    if (
+        gameState !== "playing"
+    ) {
+        return;
+    }
+
+    updatePlayer(dt);
+
+    updateMechanism();
+
+    updateSurvivorDetection();
+
+    hazardManager.update(dt);
+
+    aftershockManager.update(dt);
+
+    structuralManager.updateRecovery();
+
+    updateCamera();
+
+    updateCommsTimer(dt);
+
+    updateWarning(dt);
+
+    updateHUD();
+
+    checkEvacuation();
+
+    if (
+        screenFlash > 0
+    ) {
+        screenFlash *=
+            Math.pow(
+                0.90,
+                dt * 60
+            );
+    }
+
+    shakeAmount *=
+        Math.pow(
+            0.93,
+            dt * 60
+        );
+}
+
+/* =========================================================
+   MAIN LOOP
+========================================================= */
+
+function gameLoop(now) {
+
+    const rawDt =
+        (now -
+            lastFrame) /
+        1000;
+
+    const dt =
+        Math.min(
+            rawDt,
+            0.033
+        );
+
+    lastFrame =
+        now;
+
+    update(dt);
+
+    if (
+        gameState === "playing" ||
+        gameState === "paused"
+    ) {
+
+        drawGame();
+    }
+
+    requestAnimationFrame(
+        gameLoop
+    );
+}
+
+/* =========================================================
+   INITIAL STATE
+========================================================= */
+
+showScreen("menu");
+
+hideHud();
+
+requestAnimationFrame(
+    gameLoop
+);
