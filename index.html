@@ -4,635 +4,90 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Earthquake Response | G0979</title>
+    <title>0979 - Earthquake Response</title>
     <link rel="stylesheet" href="style.css">
+    <script src="game.js" defer></script>
 </head>
 <body>
-
-    <div class="game-wrapper">
-
-        <header class="top-header">
+    <main class="game-shell">
+        <header class="topbar">
             <div class="brand">
-                <span class="brand-icon">✦</span>
+                <span class="brand-icon">✚</span>
                 <div>
                     <h1>EARTHQUAKE RESPONSE</h1>
-                    <p>EMERGENCY RESCUE OPERATIONS · G0979</p>
+                    <p>EMERGENCY OPERATIONS · G0979</p>
                 </div>
             </div>
-            <div class="status">● OPERATION ACTIVE</div>
+            <div class="status-indicator">
+                <span class="status-dot"></span>
+                RESPONSE SYSTEM ONLINE
+            </div>
         </header>
 
-        <main class="game-layout">
+        <section class="hud">
+            <div class="hud-item">
+                <span class="hud-label">LEVEL</span>
+                <strong id="levelDisplay">01 / 02</strong>
+            </div>
+            <div class="hud-item">
+                <span class="hud-label">SURVIVORS</span>
+                <strong id="survivorDisplay">0 / 2</strong>
+            </div>
+            <div class="hud-item">
+                <span class="hud-label">SCORE</span>
+                <strong id="scoreDisplay">0000</strong>
+            </div>
+            <div class="hud-item">
+                <span class="hud-label">TIME</span>
+                <strong id="timerDisplay">--:--</strong>
+            </div>
+            <div class="hud-item hazard-item">
+                <span class="hud-label">STRUCTURE STATUS</span>
+                <strong id="hazardDisplay">STABLE</strong>
+            </div>
+        </section>
 
-            <section class="game-panel">
+        <section class="game-area">
+            <canvas id="gameCanvas" width="960" height="600">
+                Your browser does not support HTML5 Canvas.
+            </canvas>
 
-                <div class="game-toolbar">
-                    <div>
-                        <span class="small-label">CURRENT MISSION</span>
-                        <h2 id="levelName">LEVEL 01 — INITIAL SEARCH</h2>
-                    </div>
-                    <div class="level-tag" id="levelTag">01 / 02</div>
+            <div class="screen-overlay" id="screenOverlay">
+                <div class="overlay-card">
+                    <div class="overlay-symbol" id="overlaySymbol">✚</div>
+                    <p class="overlay-kicker" id="overlayKicker">EMERGENCY RESPONSE UNIT</p>
+                    <h2 id="overlayTitle">EARTHQUAKE RESPONSE</h2>
+                    <p id="overlayDescription">
+                        Locate survivors while structures become unstable.
+                        Complete both emergency response levels.
+                    </p>
+                    <button id="mainButton">START MISSION</button>
                 </div>
+            </div>
+        </section>
 
-                <div class="canvas-container">
-                    <canvas id="gameCanvas" width="1000" height="600"></canvas>
+        <footer class="bottom-panel">
+            <div class="controls">
+                <span class="control-heading">CONTROLS</span>
+                <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> MOVE</span>
+                <span><kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd> MOVE</span>
+                <span><kbd>E</kbd> INVESTIGATE</span>
+            </div>
 
-                    <div id="startScreen" class="overlay">
-                        <div class="overlay-card">
-                            <span class="gold-symbol">✦</span>
-                            <h2>EARTHQUAKE RESPONSE</h2>
-                            <p>Every second matters. Every survivor matters.</p>
-                            <button id="startButton">BEGIN MISSION</button>
-                        </div>
-                    </div>
+            <div class="mission-info">
+                <span class="control-heading">MISSION OBJECTIVE</span>
+                <p id="missionText">Find and rescue every survivor.</p>
+            </div>
 
-                    <div id="pauseScreen" class="overlay hidden">
-                        <div class="overlay-card">
-                            <h2>MISSION PAUSED</h2>
-                            <p>Rescue operations are temporarily suspended.</p>
-                            <button id="resumeButton">RESUME</button>
-                            <button id="restartButton" class="secondary">RESTART LEVEL</button>
-                        </div>
-                    </div>
-
-                    <div id="resultScreen" class="overlay hidden">
-                        <div class="overlay-card">
-                            <span class="gold-symbol">✦</span>
-                            <h2 id="resultTitle">LEVEL COMPLETE</h2>
-                            <p id="resultMessage"></p>
-                            <button id="nextButton">CONTINUE</button>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="game-controls">
-                    <span>W A S D / ARROW KEYS — MOVE</span>
-                    <span>E — SEARCH / RESCUE</span>
-                    <span>ESC — PAUSE</span>
-                </div>
-
-            </section>
-
-            <aside class="sidebar">
-
-                <div class="stat-card">
-                    <span class="small-label">SURVIVORS RESCUED</span>
-                    <div class="stat-number" id="rescuedCount">0 / 3</div>
-                    <div class="progress-track">
-                        <div id="progressBar"></div>
-                    </div>
-                </div>
-
-                <div class="stat-card">
-                    <span class="small-label">STRUCTURAL STABILITY</span>
-                    <div class="stability-value" id="stabilityText">STABLE</div>
-                    <div class="progress-track">
-                        <div id="stabilityBar"></div>
-                    </div>
-                </div>
-
-                <div class="mission-card">
-                    <span class="small-label">MISSION OBJECTIVE</span>
-                    <h3>Locate & Rescue</h3>
-                    <p>Search suspicious areas, identify survivors and confirm each rescue.</p>
-                </div>
-
-                <div class="mission-card">
-                    <span class="small-label">FIELD INSTRUCTIONS</span>
-                    <ul>
-                        <li>Explore the damaged building.</li>
-                        <li>Approach suspicious locations.</li>
-                        <li>Press E to investigate.</li>
-                        <li>Confirm survivor rescue.</li>
-                    </ul>
-                </div>
-
-                <div class="message-card">
-                    <span class="small-label">FIELD COMMUNICATION</span>
-                    <p id="gameMessage">Awaiting mission deployment...</p>
-                </div>
-
-                <button id="pauseButton" class="pause-button">Ⅱ &nbsp; PAUSE MISSION</button>
-
-            </aside>
-        </main>
-
-        <footer>
-            <span>EMERGENCY RESPONSE DIVISION</span>
-            <span>G0979 · TWO-LEVEL RESCUE SIMULATION</span>
+            <div class="game-actions">
+                <button id="pauseButton" class="secondary-button">PAUSE</button>
+                <button id="restartButton" class="secondary-button">RESTART</button>
+            </div>
         </footer>
 
-    </div>
-
-    <script src="game.js"></script>
-</body>
-</html>
-
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Earthquake Response - G0979</title>
-    <link rel="stylesheet" href="style.css">
-</head>
-<body>
-<div class="game-wrapper">
-
-    <header class="top-header">
-        <div class="brand">
-            <span class="brand-icon">✦</span>
-            <div>
-                <h1>EARTHQUAKE RESPONSE</h1>
-                <p>EMERGENCY RESCUE OPERATIONS · G0979</p>
-            </div>
+        <div class="message-bar" id="messageBar">
+            SYSTEM READY — WAITING FOR MISSION START
         </div>
-        <div class="status">● LEVEL 01 ACTIVE</div>
-    </header>
-
-    <main class="game-layout">
-        <section class="game-panel">
-
-            <div class="game-toolbar">
-                <div>
-                    <span class="small-label">BASIC EARTHQUAKE RESPONSE</span>
-                    <h2>LEVEL 01 — INITIAL SEARCH</h2>
-                </div>
-                <div class="level-tag">01 / 02</div>
-            </div>
-
-            <div class="canvas-container">
-                <canvas id="gameCanvas" width="1000" height="600"></canvas>
-
-                <div id="startScreen" class="overlay">
-                    <div class="overlay-card">
-                        <span class="gold-symbol">✦</span>
-                        <h2>LEVEL 01</h2>
-                        <p>
-                            Welcome, Emergency Responder.<br>
-                            Search the damaged building and rescue
-                            all three survivors.
-                        </p>
-                        <div class="instructions">
-                            <p><b>W A S D / ARROWS</b> — Move</p>
-                            <p><b>E</b> — Investigate / Rescue</p>
-                            <p><b>ESC</b> — Pause</p>
-                        </div>
-                        <button id="startButton">BEGIN RESCUE</button>
-                    </div>
-                </div>
-
-                <div id="pauseScreen" class="overlay hidden">
-                    <div class="overlay-card">
-                        <h2>MISSION PAUSED</h2>
-                        <p>Rescue operations are temporarily suspended.</p>
-                        <button id="resumeButton">RESUME</button>
-                        <button id="restartButton" class="secondary">RESTART LEVEL</button>
-                    </div>
-                </div>
-
-                <div id="resultScreen" class="overlay hidden">
-                    <div class="overlay-card">
-                        <span class="gold-symbol">✦</span>
-                        <h2>LEVEL 01 COMPLETE</h2>
-                        <p id="resultMessage">
-                            All three survivors have been rescued.
-                        </p>
-                        <button id="playAgainButton">PLAY AGAIN</button>
-                    </div>
-                </div>
-            </div>
-
-            <div class="game-controls">
-                <span>WASD / ARROWS — MOVE</span>
-                <span>E — INVESTIGATE / RESCUE</span>
-                <span>ESC — PAUSE</span>
-            </div>
-        </section>
-
-        <aside class="sidebar">
-
-            <div class="stat-card">
-                <span class="small-label">SURVIVORS RESCUED</span>
-                <div class="stat-number" id="rescuedCount">0 / 3</div>
-                <div class="progress-track">
-                    <div id="progressBar"></div>
-                </div>
-            </div>
-
-            <div class="stat-card">
-                <span class="small-label">STRUCTURAL STABILITY</span>
-                <div class="stability-value" id="stabilityText">STABLE</div>
-                <div class="progress-track">
-                    <div id="stabilityBar"></div>
-                </div>
-            </div>
-
-            <div class="mission-card">
-                <span class="small-label">EARTHQUAKE STATUS</span>
-                <h3 id="hazardTitle">NORMAL CONDITIONS</h3>
-                <p id="hazardDescription">
-                    The building is relatively stable.
-                    Continue your search.
-                </p>
-                <div id="warningIndicator">● ALL CLEAR</div>
-            </div>
-
-            <div class="mission-card">
-                <span class="small-label">MISSION OBJECTIVE</span>
-                <h3>Locate & Rescue</h3>
-                <ul>
-                    <li>Explore the damaged room.</li>
-                    <li>Approach suspicious locations.</li>
-                    <li>Press E to investigate.</li>
-                    <li>Press E again to confirm rescue.</li>
-                </ul>
-            </div>
-
-            <div class="message-card">
-                <span class="small-label">FIELD COMMUNICATION</span>
-                <p id="gameMessage">Awaiting mission deployment...</p>
-            </div>
-
-            <button id="pauseButton" class="pause-button">Ⅱ &nbsp; PAUSE MISSION</button>
-        </aside>
     </main>
-
-    <footer>
-        <span>EMERGENCY RESPONSE DIVISION</span>
-        <span>G0979 · BASIC EARTHQUAKE RESPONSE</span>
-    </footer>
-</div>
-
-<script src="game.js"></script>
 </body>
 </html>
-
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Earthquake Response | G0979</title>
-    <link rel="stylesheet" href="style.css">
-</head>
-<body>
-
-<div class="game-wrapper">
-
-    <header class="top-header">
-        <div class="brand">
-            <span class="brand-icon">✦</span>
-            <div>
-                <h1>EARTHQUAKE RESPONSE</h1>
-                <p>EMERGENCY RESCUE OPERATIONS · G0979</p>
-            </div>
-        </div>
-        <div class="status" id="operationStatus">● READY</div>
-    </header>
-
-    <main class="game-layout">
-
-        <section class="game-panel">
-
-            <div class="game-toolbar">
-                <div>
-                    <span class="small-label">CURRENT MISSION</span>
-                    <h2 id="levelName">LEVEL 01 — BASIC RESPONSE</h2>
-                </div>
-                <div class="level-tag" id="levelTag">01 / 02</div>
-            </div>
-
-            <div class="canvas-container">
-                <canvas id="gameCanvas" width="1000" height="600"></canvas>
-
-                <div id="startScreen" class="overlay">
-                    <div class="overlay-card">
-                        <span class="gold-symbol">✦</span>
-                        <h2>EARTHQUAKE RESPONSE</h2>
-                        <p>Locate survivors. Adapt to instability. Complete the rescue.</p>
-                        <div class="instructions">
-                            <p><b>W A S D / ARROWS</b> — Move</p>
-                            <p><b>E</b> — Investigate / Rescue</p>
-                            <p><b>ESC</b> — Pause</p>
-                        </div>
-                        <button id="startButton">BEGIN MISSION</button>
-                    </div>
-                </div>
-
-                <div id="pauseScreen" class="overlay hidden">
-                    <div class="overlay-card">
-                        <h2>MISSION PAUSED</h2>
-                        <p>All game activity has been suspended.</p>
-                        <button id="resumeButton">RESUME</button>
-                        <button id="restartButton" class="secondary">RESTART LEVEL</button>
-                        <button id="pauseMenuButton" class="secondary">MAIN MENU</button>
-                    </div>
-                </div>
-
-                <div id="resultScreen" class="overlay hidden">
-                    <div class="overlay-card">
-                        <span class="gold-symbol">✦</span>
-                        <h2 id="resultTitle">LEVEL COMPLETE</h2>
-                        <p id="resultMessage"></p>
-                        <div class="result-stats">
-                            <div>
-                                <span>SURVIVORS</span>
-                                <strong id="resultSurvivors">0 / 0</strong>
-                            </div>
-                            <div>
-                                <span>SCORE</span>
-                                <strong id="resultScore">0</strong>
-                            </div>
-                        </div>
-                        <button id="continueButton">CONTINUE</button>
-                        <button id="resultMenuButton" class="secondary">MAIN MENU</button>
-                    </div>
-                </div>
-
-            </div>
-
-            <div class="game-controls">
-                <span>WASD / ARROWS — MOVE</span>
-                <span>E — INVESTIGATE / RESCUE</span>
-                <span>ESC — PAUSE</span>
-            </div>
-
-        </section>
-
-        <aside class="sidebar">
-
-            <div class="stat-card">
-                <span class="small-label">SURVIVORS RESCUED</span>
-                <div class="stat-number" id="rescuedCount">0 / 3</div>
-                <div class="progress-track">
-                    <div id="progressBar"></div>
-                </div>
-            </div>
-
-            <div class="stat-card">
-                <span class="small-label">MISSION SCORE</span>
-                <div class="stat-number" id="scoreValue">0</div>
-            </div>
-
-            <div class="stat-card" id="timerCard">
-                <span class="small-label">LEVEL 2 COUNTDOWN</span>
-                <div class="stat-number" id="timerValue">02:00</div>
-                <p class="timer-caption" id="timerCaption">Timer activates in Level 2</p>
-            </div>
-
-            <div class="stat-card">
-                <span class="small-label">STRUCTURAL STABILITY</span>
-                <div class="stability-value" id="stabilityText">STABLE</div>
-                <div class="progress-track">
-                    <div id="stabilityBar"></div>
-                </div>
-            </div>
-
-            <div class="mission-card">
-                <span class="small-label">EARTHQUAKE STATUS</span>
-                <h3 id="hazardTitle">NORMAL CONDITIONS</h3>
-                <p id="hazardDescription">Building conditions are stable.</p>
-                <div id="warningIndicator">● ALL CLEAR</div>
-            </div>
-
-            <div class="mission-card">
-                <span class="small-label">MISSION OBJECTIVE</span>
-                <h3>Locate & Rescue</h3>
-                <ul>
-                    <li>Explore the damaged building.</li>
-                    <li>Investigate suspicious locations.</li>
-                    <li>Identify hidden survivors.</li>
-                    <li>Confirm each rescue.</li>
-                </ul>
-            </div>
-
-            <div class="message-card">
-                <span class="small-label">FIELD COMMUNICATION</span>
-                <p id="gameMessage">Awaiting deployment...</p>
-            </div>
-
-            <button id="pauseButton" class="pause-button">Ⅱ &nbsp; PAUSE MISSION</button>
-
-        </aside>
-    </main>
-
-    <footer>
-        <span>EMERGENCY RESPONSE DIVISION</span>
-        <span>G0979 · TWO-LEVEL RESCUE SIMULATION</span>
-    </footer>
-
-</div>
-
-<script src="game.js"></script>
-</body>
-</html>
-
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Earthquake Response</title>
-  <link rel="stylesheet" href="style.css">
-</head>
-<body>
-  <main class="game-shell">
-
-    <header class="top-header">
-      <div>
-        <p class="eyebrow">EMERGENCY RESPONSE UNIT</p>
-        <h1>EARTHQUAKE <span>RESPONSE</span></h1>
-      </div>
-      <div class="level-display">
-        <span id="levelName">LEVEL 1</span>
-        <small id="levelTag">INTRODUCTORY RESCUE</small>
-      </div>
-    </header>
-
-    <section class="hud">
-      <div class="hud-card">
-        <small>SURVIVORS RESCUED</small>
-        <strong id="rescuedCount">0 / 3</strong>
-      </div>
-
-      <div class="hud-card">
-        <small>CURRENT SCORE</small>
-        <strong id="scoreValue">0</strong>
-      </div>
-
-      <div class="hud-card" id="timerCard">
-        <small id="timerCaption">LEVEL 2 TIMER</small>
-        <strong id="timerValue">02:00</strong>
-      </div>
-
-      <div class="hud-card hazard-card">
-        <small>ENVIRONMENT STATUS</small>
-        <strong id="stabilityText">STABLE</strong>
-        <div class="stability-track">
-          <div id="stabilityBar"></div>
-        </div>
-      </div>
-
-      <button id="pauseButton" class="pause-button">Ⅱ PAUSE</button>
-    </section>
-
-    <section class="game-area">
-      <canvas id="gameCanvas" width="1000" height="600"></canvas>
-
-      <div id="startScreen" class="overlay">
-        <div class="overlay-panel">
-          <p class="eyebrow">EMERGENCY RESPONSE MISSION</p>
-          <h2>EARTHQUAKE RESPONSE</h2>
-          <p>Locate survivors. Investigate suspicious areas. Rescue everyone before structures become too unstable.</p>
-          <button id="startButton">BEGIN MISSION</button>
-        </div>
-      </div>
-
-      <div id="pauseScreen" class="overlay hidden">
-        <div class="overlay-panel">
-          <p class="eyebrow">MISSION TEMPORARILY HALTED</p>
-          <h2>GAME PAUSED</h2>
-          <p>Your progress and environment have been preserved.</p>
-          <button id="resumeButton">RESUME</button>
-          <button id="restartButton" class="secondary-button">RESTART LEVEL</button>
-          <button id="pauseMenuButton" class="secondary-button">MAIN MENU</button>
-        </div>
-      </div>
-
-      <div id="resultScreen" class="overlay hidden">
-        <div class="overlay-panel">
-          <p class="eyebrow" id="resultEyebrow">MISSION RESULT</p>
-          <h2 id="resultTitle">LEVEL COMPLETE</h2>
-          <p id="resultDescription"></p>
-
-          <div class="result-stats">
-            <div>
-              <small>FINAL SCORE</small>
-              <strong id="finalScore">0</strong>
-            </div>
-            <div>
-              <small>SURVIVORS RESCUED</small>
-              <strong id="finalRescued">0 / 3</strong>
-            </div>
-          </div>
-
-          <button id="continueButton">NEXT LEVEL</button>
-          <button id="resultRestartButton" class="secondary-button">RESTART LEVEL</button>
-          <button id="resultMenuButton" class="secondary-button">MAIN MENU</button>
-        </div>
-      </div>
-    </section>
-
-    <footer class="game-footer">
-      <div class="instructions">
-        <strong>CONTROLS</strong>
-        <span>WASD / ARROW KEYS — MOVE</span>
-        <span>E — INVESTIGATE / RESCUE</span>
-        <span>ESC — PAUSE / RESUME</span>
-      </div>
-
-      <div class="interaction-status">
-        <strong id="hazardTitle">ENVIRONMENT STATUS</strong>
-        <span id="hazardDescription">Move carefully and search the damaged area.</span>
-      </div>
-    </footer>
-
-    <div id="gameMessage" class="game-message" aria-live="polite">
-      Locate the survivors.
-    </div>
-
-  </main>
-
-  <script src="game.js"></script>
-</body>
-</html>
-
-<!-- MAIN MENU -->
-<div id="startScreen" class="overlay">
-  <div class="menu-panel">
-    <p class="eyebrow">EMERGENCY RESPONSE UNIT</p>
-    <h2 class="menu-title">EARTHQUAKE<br><span>RESPONSE</span></h2>
-    <p class="menu-subtitle">
-      Every second matters. Locate survivors. Complete the rescue.
-    </p>
-
-    <div class="menu-buttons">
-      <button id="startButton">PLAY GAME</button>
-      <button id="levelSelectButton" class="secondary-button">
-        LEVEL SELECTION
-      </button>
-      <button id="howToPlayButton" class="secondary-button">
-        HOW TO PLAY
-      </button>
-    </div>
-
-    <p class="menu-note">G0979 · TWO-LEVEL EMERGENCY RESCUE</p>
-  </div>
-</div>
-
-<!-- LEVEL SELECTION -->
-<div id="levelSelectScreen" class="overlay hidden">
-  <div class="menu-panel">
-    <p class="eyebrow">MISSION SELECT</p>
-    <h2>SELECT LEVEL</h2>
-
-    <div class="level-options">
-      <button id="level1Button" class="level-option">
-        <span>LEVEL 01</span>
-        <strong>FIRST RESPONSE</strong>
-        <small>Introductory rescue mission</small>
-        <em id="level1Status">AVAILABLE</em>
-      </button>
-
-      <button id="level2Button" class="level-option locked" disabled>
-        <span>LEVEL 02</span>
-        <strong>ADVANCED RESPONSE</strong>
-        <small>Unstable structures and countdown</small>
-        <em id="level2Status">LOCKED</em>
-      </button>
-    </div>
-
-    <button id="levelSelectBackButton" class="secondary-button">
-      BACK TO MAIN MENU
-    </button>
-  </div>
-</div>
-
-<!-- HOW TO PLAY -->
-<div id="howToPlayScreen" class="overlay hidden">
-  <div class="menu-panel information-panel">
-    <p class="eyebrow">MISSION BRIEFING</p>
-    <h2>HOW TO PLAY</h2>
-
-    <div class="information-content">
-      <h3>GAME OBJECTIVE</h3>
-      <p>
-        Search the damaged building, identify hidden survivor locations
-        and rescue every survivor while structures become unstable.
-      </p>
-
-      <h3>HOW RESCUE WORKS</h3>
-      <p>
-        Approach a suspicious location and press E to investigate.
-        Once a survivor is identified, press E again to complete the rescue.
-      </p>
-
-      <h3>CONTROLS</h3>
-      <p><strong>W / A / S / D</strong> or <strong>Arrow Keys</strong> — Move</p>
-      <p><strong>E</strong> — Investigate or rescue</p>
-      <p><strong>ESC</strong> — Pause or resume</p>
-
-      <h3>LEVEL PROGRESSION</h3>
-      <p>
-        Complete Level 1 to unlock Level 2. Level 1 has no countdown.
-        Level 2 requires all rescues to be completed before time runs out.
-      </p>
-    </div>
-
-    <button id="howToPlayBackButton" class="secondary-button">
-      BACK TO MAIN MENU
-    </button>
-  </div>
-</div>
- 
