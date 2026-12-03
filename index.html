@@ -548,3 +548,91 @@
 </body>
 </html>
 
+<!-- MAIN MENU -->
+<div id="startScreen" class="overlay">
+  <div class="menu-panel">
+    <p class="eyebrow">EMERGENCY RESPONSE UNIT</p>
+    <h2 class="menu-title">EARTHQUAKE<br><span>RESPONSE</span></h2>
+    <p class="menu-subtitle">
+      Every second matters. Locate survivors. Complete the rescue.
+    </p>
+
+    <div class="menu-buttons">
+      <button id="startButton">PLAY GAME</button>
+      <button id="levelSelectButton" class="secondary-button">
+        LEVEL SELECTION
+      </button>
+      <button id="howToPlayButton" class="secondary-button">
+        HOW TO PLAY
+      </button>
+    </div>
+
+    <p class="menu-note">G0979 · TWO-LEVEL EMERGENCY RESCUE</p>
+  </div>
+</div>
+
+<!-- LEVEL SELECTION -->
+<div id="levelSelectScreen" class="overlay hidden">
+  <div class="menu-panel">
+    <p class="eyebrow">MISSION SELECT</p>
+    <h2>SELECT LEVEL</h2>
+
+    <div class="level-options">
+      <button id="level1Button" class="level-option">
+        <span>LEVEL 01</span>
+        <strong>FIRST RESPONSE</strong>
+        <small>Introductory rescue mission</small>
+        <em id="level1Status">AVAILABLE</em>
+      </button>
+
+      <button id="level2Button" class="level-option locked" disabled>
+        <span>LEVEL 02</span>
+        <strong>ADVANCED RESPONSE</strong>
+        <small>Unstable structures and countdown</small>
+        <em id="level2Status">LOCKED</em>
+      </button>
+    </div>
+
+    <button id="levelSelectBackButton" class="secondary-button">
+      BACK TO MAIN MENU
+    </button>
+  </div>
+</div>
+
+<!-- HOW TO PLAY -->
+<div id="howToPlayScreen" class="overlay hidden">
+  <div class="menu-panel information-panel">
+    <p class="eyebrow">MISSION BRIEFING</p>
+    <h2>HOW TO PLAY</h2>
+
+    <div class="information-content">
+      <h3>GAME OBJECTIVE</h3>
+      <p>
+        Search the damaged building, identify hidden survivor locations
+        and rescue every survivor while structures become unstable.
+      </p>
+
+      <h3>HOW RESCUE WORKS</h3>
+      <p>
+        Approach a suspicious location and press E to investigate.
+        Once a survivor is identified, press E again to complete the rescue.
+      </p>
+
+      <h3>CONTROLS</h3>
+      <p><strong>W / A / S / D</strong> or <strong>Arrow Keys</strong> — Move</p>
+      <p><strong>E</strong> — Investigate or rescue</p>
+      <p><strong>ESC</strong> — Pause or resume</p>
+
+      <h3>LEVEL PROGRESSION</h3>
+      <p>
+        Complete Level 1 to unlock Level 2. Level 1 has no countdown.
+        Level 2 requires all rescues to be completed before time runs out.
+      </p>
+    </div>
+
+    <button id="howToPlayBackButton" class="secondary-button">
+      BACK TO MAIN MENU
+    </button>
+  </div>
+</div>
+ 
