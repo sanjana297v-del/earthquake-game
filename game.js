@@ -18560,3 +18560,3813 @@ resetMission();
 requestAnimationFrame(
   gameLoop
 );
+"use strict";
+
+/* =========================================================
+   QUAKE RESCUE — 72 SECONDS
+   PHASE 12 + PHASE 13
+   THE FIRST RESPONSE
+========================================================= */
+
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+
+const W = canvas.width;
+const H = canvas.height;
+
+const $ = (id) => document.getElementById(id);
+
+const ui = {
+    timer: $("timer"),
+    score: $("score"),
+    stabilityText: $("stabilityText"),
+    stabilityFill: $("stabilityFill"),
+    playerState: $("playerState"),
+    foundCount: $("foundCount"),
+    rescuedCount: $("rescuedCount"),
+    remainingCount: $("remainingCount"),
+    objectiveText: $("objectiveText"),
+    missionProgress: $("missionProgress"),
+    emergencyState: $("emergencyState"),
+    hazardWarning: $("hazardWarning"),
+    hazardWarningText: $("hazardWarningText"),
+    interactionPrompt: $("interactionPrompt"),
+    rescueProgressFill: $("rescueProgressFill"),
+    commsLog: $("commsLog"),
+    missionOverlay: $("missionOverlay"),
+    resultOverlay: $("resultOverlay"),
+    startButton: $("startButton"),
+    restartButton: $("restartButton"),
+    resultSurvivors: $("resultSurvivors"),
+    resultScore: $("resultScore"),
+    resultTime: $("resultTime"),
+    resultEfficiency: $("resultEfficiency"),
+    grade: $("grade"),
+    gradeInfo: $("gradeInfo"),
+    missionStatus: $("missionStatus"),
+    timerBox: $("timerBox")
+};
+
+/* =========================================================
+   CONSTANTS
+========================================================= */
+
+const MISSION_TIME = 72;
+
+const COLORS = {
+    floor: "#182126",
+    floor2: "#1b272d",
+    wall: "#0b1115",
+    wallEdge: "#34444b",
+    orange: "#ff9d38",
+    orangeBright: "#ffc15a",
+    red: "#ff4d42",
+    green: "#52d99b",
+    cyan: "#5edcff",
+    white: "#eaf2f5",
+    muted: "#71828b",
+    crack: "#4c5558"
+};
+
+/* =========================================================
+   INPUT
+========================================================= */
+
+const keys = {};
+let previousKeys = {};
+
+window.addEventListener("keydown", (e) => {
+    const key = e.key.toLowerCase();
+
+    keys[key] = true;
+
+    if (
+        [
+            "arrowup",
+            "arrowdown",
+            "arrowleft",
+            "arrowright",
+            " "
+        ].includes(key)
+    ) {
+        e.preventDefault();
+    }
+});
+
+window.addEventListener("keyup", (e) => {
+    keys[e.key.toLowerCase()] = false;
+});
+
+/* =========================================================
+   GAME STATE
+========================================================= */
+
+let missionState = "ready";
+
+let missionStartTime = 0;
+let remainingTime = MISSION_TIME;
+
+let lastFrame = performance.now();
+
+let score = 0;
+
+let foundSurvivors = 0;
+let rescuedSurvivors = 0;
+
+let rescueState = {
+    survivor: null,
+    progress: 0,
+    duration: 2000
+};
+
+let rescueStartTime = 0;
+
+let combo = 0;
+let lastRescueTime = 0;
+
+let stability = 100;
+let lastDamageTime = -9999;
+
+let camera = {
+    x: 0,
+    y: 0,
+    shakeX: 0,
+    shakeY: 0
+};
+
+let particles = [];
+let scorePopups = [];
+let messages = [];
+
+let objectiveIndex = 0;
+
+let lastTimerWarning = "";
+
+let damageFlashTimer = 0;
+
+/* =========================================================
+   PLAYER
+========================================================= */
+
+const player = {
+    x: 130,
+    y: 590,
+
+    width: 24,
+    height: 30,
+
+    speed: 185,
+
+    vx: 0,
+    vy: 0,
+
+    facing: "up",
+
+    moving: false,
+    walkTime: 0,
+
+    breathTime: 0
+};
+
+/* =========================================================
+   WORLD
+========================================================= */
+
+const world = {
+    width: W,
+    height: H
+};
+
+const walls = [
+    { x: 25, y: 25, w: 1150, h: 22 },
+    { x: 25, y: 653, w: 1150, h: 22 },
+    { x: 25, y: 25, w: 22, h: 650 },
+    { x: 1153, y: 25, w: 22, h: 650 },
+
+    // Room A
+    { x: 400, y: 48, w: 20, h: 210 },
+    { x: 400, y: 335, w: 20, h: 120 },
+
+    // Room B
+    { x: 750, y: 48, w: 20, h: 160 },
+    { x: 750, y: 290, w: 20, h: 205 },
+
+    // Storage
+    { x: 880, y: 495, w: 20, h: 158 },
+
+    // lower central divider
+    { x: 420, y: 480, w: 250, h: 20 },
+
+    // emergency exit wall section
+    { x: 950, y: 48, w: 20, h: 155 }
+];
+
+/* Doors are decorative / partly passable */
+const doors = [
+    { x: 400, y: 258, w: 20, h: 77, open: true },
+    { x: 750, y: 208, w: 20, h: 82, open: true },
+    { x: 670, y: 480, w: 70, h: 20, open: true },
+    { x: 880, y: 535, w: 20, h: 58, open: false }
+];
+
+/* Large debris and furniture are collision obstacles */
+const obstacles = [
+    {
+        id: "debris-a",
+        type: "debris",
+        x: 270,
+        y: 205,
+        w: 75,
+        h: 48,
+        shake: 0
+    },
+
+    {
+        id: "desk-a",
+        type: "furniture",
+        x: 510,
+        y: 120,
+        w: 80,
+        h: 45,
+        shake: 0
+    },
+
+    {
+        id: "cabinet",
+        type: "furniture",
+        x: 920,
+        y: 360,
+        w: 58,
+        h: 100,
+        shake: 0
+    },
+
+    {
+        id: "storage-debris",
+        type: "debris",
+        x: 990,
+        y: 535,
+        w: 90,
+        h: 55,
+        shake: 0
+    },
+
+    {
+        id: "chair",
+        type: "furniture",
+        x: 580,
+        y: 360,
+        w: 42,
+        h: 42,
+        shake: 0
+    }
+];
+
+/* =========================================================
+   CRACKED FLOOR ZONES
+========================================================= */
+
+const crackedZones = [
+    {
+        id: "crack1",
+        x: 205,
+        y: 475,
+        w: 125,
+        h: 75,
+        intensity: 0.45
+    },
+
+    {
+        id: "crack2",
+        x: 680,
+        y: 315,
+        w: 85,
+        h: 90,
+        intensity: 0.5
+    },
+
+    {
+        id: "crack3",
+        x: 1000,
+        y: 215,
+        w: 100,
+        h: 75,
+        intensity: 0.4
+    }
+];
+
+/* =========================================================
+   SURVIVORS
+========================================================= */
+
+const survivorsTemplate = [
+    {
+        id: "S-01",
+        x: 315,
+        y: 155,
+        radius: 19,
+        detected: false,
+        rescued: false,
+        hidden: true,
+        cover: "debris",
+        rescueTime: 0
+    },
+
+    {
+        id: "S-02",
+        x: 650,
+        y: 240,
+        radius: 19,
+        detected: false,
+        rescued: false,
+        hidden: true,
+        cover: "desk",
+        rescueTime: 0
+    },
+
+    {
+        id: "S-03",
+        x: 1045,
+        y: 395,
+        radius: 19,
+        detected: false,
+        rescued: false,
+        hidden: true,
+        cover: "cabinet",
+        rescueTime: 0
+    }
+];
+
+let survivors = [];
+
+function resetSurvivors() {
+    survivors = survivorsTemplate.map((s) => ({
+        ...s
+    }));
+}
+
+/* =========================================================
+   HAZARDS
+========================================================= */
+
+const hazardsTemplate = [
+    {
+        id: "falling-01",
+        type: "falling",
+        x: 345,
+        y: 330,
+        radius: 19,
+        warningTime: 2.4,
+        cooldown: 4.0,
+        active: false,
+        warning: false,
+        timer: 5.5,
+        damage: 12
+    },
+
+    {
+        id: "falling-02",
+        type: "falling",
+        x: 610,
+        y: 520,
+        radius: 18,
+        warningTime: 2.1,
+        cooldown: 5.5,
+        active: false,
+        warning: false,
+        timer: 9.0,
+        damage: 10
+    },
+
+    {
+        id: "furniture-01",
+        type: "furniture",
+        x: 850,
+        y: 350,
+        radius: 32,
+        warningTime: 2.8,
+        cooldown: 6,
+        active: false,
+        warning: false,
+        timer: 12,
+        damage: 15
+    },
+
+    {
+        id: "falling-03",
+        type: "falling",
+        x: 1015,
+        y: 260,
+        radius: 18,
+        warningTime: 2.2,
+        cooldown: 6,
+        active: false,
+        warning: false,
+        timer: 17,
+        damage: 11
+    }
+];
+
+let hazards = [];
+
+/* =========================================================
+   EARTHQUAKE SYSTEM
+========================================================= */
+
+const earthquakeSystem = {
+    intensity: 0.28,
+
+    active: false,
+    elapsed: 0,
+    duration: 0,
+
+    cooldown: 7,
+    nextAt: 7,
+
+    shake: 0,
+
+    dustBurst: 0
+};
+
+function setEarthquakeIntensity(level) {
+    earthquakeSystem.intensity = clamp(level, 0, 1);
+}
+
+function resetEarthquake() {
+    earthquakeSystem.active = false;
+    earthquakeSystem.elapsed = 0;
+    earthquakeSystem.duration = 0;
+    earthquakeSystem.cooldown = 7;
+    earthquakeSystem.nextAt = 7;
+    earthquakeSystem.shake = 0;
+    earthquakeSystem.dustBurst = 0;
+
+    setEarthquakeIntensity(0.28);
+}
+
+function startAftershock() {
+    earthquakeSystem.active = true;
+    earthquakeSystem.elapsed = 0;
+
+    earthquakeSystem.duration =
+        0.75 + earthquakeSystem.intensity * 0.8;
+
+    earthquakeSystem.shake =
+        3 + earthquakeSystem.intensity * 8;
+
+    earthquakeSystem.dustBurst =
+        Math.floor(8 + earthquakeSystem.intensity * 15);
+
+    addMessage("AFTERSHOCK DETECTED");
+
+    spawnDustBurst(
+        player.x,
+        player.y,
+        earthquakeSystem.dustBurst
+    );
+}
+
+function updateEarthquake(dt) {
+    if (missionState !== "active") {
+        return;
+    }
+
+    if (!earthquakeSystem.active) {
+        earthquakeSystem.nextAt -= dt;
+
+        if (earthquakeSystem.nextAt <= 0) {
+            startAftershock();
+
+            earthquakeSystem.nextAt =
+                7 + Math.random() * 5;
+        }
+
+        return;
+    }
+
+    earthquakeSystem.elapsed += dt;
+
+    const progress =
+        earthquakeSystem.elapsed /
+        earthquakeSystem.duration;
+
+    const envelope =
+        Math.sin(Math.min(1, progress) * Math.PI);
+
+    earthquakeSystem.shake =
+        (3 + earthquakeSystem.intensity * 8) *
+        envelope;
+
+    if (Math.random() < dt * 18) {
+        spawnDustBurst(
+            player.x + randomRange(-80, 80),
+            player.y + randomRange(-60, 60),
+            1
+        );
+    }
+
+    if (earthquakeSystem.elapsed >= earthquakeSystem.duration) {
+        earthquakeSystem.active = false;
+        earthquakeSystem.elapsed = 0;
+        earthquakeSystem.shake = 0;
+    }
+}
+
+/* =========================================================
+   HAZARD SYSTEM
+========================================================= */
+
+function resetHazards() {
+    hazards = hazardsTemplate.map((h) => ({
+        ...h
+    }));
+}
+
+function updateHazards(dt) {
+    if (missionState !== "active") {
+        return;
+    }
+
+    let warningFound = false;
+
+    for (const hazard of hazards) {
+
+        hazard.timer -= dt;
+
+        if (
+            !hazard.warning &&
+            !hazard.active &&
+            hazard.timer <= hazard.warningTime
+        ) {
+            hazard.warning = true;
+
+            showHazardWarning(
+                hazard.type === "falling"
+                    ? "STRUCTURAL MOVEMENT DETECTED"
+                    : "UNSTABLE OBJECT DETECTED"
+            );
+        }
+
+        if (hazard.warning) {
+            warningFound = true;
+
+            if (hazard.timer <= 0) {
+                hazard.warning = false;
+                hazard.active = true;
+
+                hazard.activeTime = 0.8;
+
+                spawnDustBurst(
+                    hazard.x,
+                    hazard.y,
+                    5
+                );
+
+                hazard.timer =
+                    hazard.cooldown +
+                    randomRange(0, 2);
+            }
+        }
+
+        if (hazard.active) {
+            hazard.activeTime -= dt;
+
+            if (
+                circleRectCollision(
+                    player.x,
+                    player.y,
+                    player.width * 0.42,
+                    {
+                        x: hazard.x - hazard.radius,
+                        y: hazard.y - hazard.radius,
+                        w: hazard.radius * 2,
+                        h: hazard.radius * 2
+                    }
+                )
+            ) {
+                damagePlayer(hazard.damage);
+            }
+
+            if (hazard.activeTime <= 0) {
+                hazard.active = false;
+            }
+        }
+    }
+
+    if (!warningFound) {
+        hideHazardWarning();
+    }
+}
+
+/* =========================================================
+   DAMAGE / STABILITY
+========================================================= */
+
+function damagePlayer(amount) {
+
+    const now = performance.now();
+
+    if (now - lastDamageTime < 500) {
+        return;
+    }
+
+    lastDamageTime = now;
+
+    stability =
+        Math.max(
+            0,
+            stability - amount
+        );
+
+    damageFlashTimer = 0.3;
+
+    addMessage(
+        `STABILITY IMPACT -${amount}%`
+    );
+
+    spawnImpactParticles(
+        player.x,
+        player.y
+    );
+
+    if (stability <= 0) {
+        stability = 0;
+
+        // Level 1 remains fair:
+        // stability at zero causes a temporary recovery,
+        // not an instant mission failure.
+        addMessage("STABILITY CRITICAL - RECOVERING");
+
+        stability = 28;
+    }
+}
+
+function updateStability(dt) {
+
+    // Natural recovery when not being hit.
+    if (
+        performance.now() - lastDamageTime > 1800 &&
+        stability < 100
+    ) {
+        stability += 5 * dt;
+
+        stability =
+            Math.min(100, stability);
+    }
+
+    const value = Math.round(stability);
+
+    ui.stabilityText.textContent =
+        `${value}%`;
+
+    ui.stabilityFill.style.width =
+        `${value}%`;
+
+    if (value > 65) {
+        ui.stabilityFill.style.background =
+            "linear-gradient(90deg,#45c987,#78e2a6)";
+        ui.playerState.textContent = "STABLE";
+        ui.playerState.className = "player-state";
+    } else if (value > 30) {
+        ui.stabilityFill.style.background =
+            "linear-gradient(90deg,#d7b64c,#ffdb63)";
+        ui.playerState.textContent = "UNSTABLE";
+        ui.playerState.className =
+            "player-state warning";
+    } else {
+        ui.stabilityFill.style.background =
+            "linear-gradient(90deg,#c93636,#ff594e)";
+        ui.playerState.textContent =
+            "CRITICAL STABILITY";
+        ui.playerState.className =
+            "player-state danger";
+    }
+}
+
+/* =========================================================
+   HAZARD UI
+========================================================= */
+
+let hazardWarningTimer = 0;
+
+function showHazardWarning(text) {
+    ui.hazardWarningText.textContent = text;
+    ui.hazardWarning.classList.remove("hidden");
+    hazardWarningTimer = 1.7;
+}
+
+function hideHazardWarning() {
+    if (hazardWarningTimer <= 0) {
+        ui.hazardWarning.classList.add("hidden");
+    }
+}
+
+function updateHazardWarning(dt) {
+    hazardWarningTimer -= dt;
+
+    if (hazardWarningTimer <= 0) {
+        ui.hazardWarning.classList.add("hidden");
+    }
+}
+
+/* =========================================================
+   COLLISION
+========================================================= */
+
+function getPlayerRect(x = player.x, y = player.y) {
+    return {
+        x: x - player.width / 2,
+        y: y - player.height / 2,
+        w: player.width,
+        h: player.height
+    };
+}
+
+function rectsOverlap(a, b) {
+    return (
+        a.x < b.x + b.w &&
+        a.x + a.w > b.x &&
+        a.y < b.y + b.h &&
+        a.y + a.h > b.y
+    );
+}
+
+function circleRectCollision(cx, cy, radius, rect) {
+
+    const closestX =
+        clamp(cx, rect.x, rect.x + rect.w);
+
+    const closestY =
+        clamp(cy, rect.y, rect.y + rect.h);
+
+    const dx = cx - closestX;
+    const dy = cy - closestY;
+
+    return (
+        dx * dx + dy * dy <
+        radius * radius
+    );
+}
+
+function collisionRects() {
+    return [
+        ...walls,
+        ...obstacles.map(o => ({
+            x: o.x,
+            y: o.y,
+            w: o.w,
+            h: o.h
+        }))
+    ];
+}
+
+function resolvePlayerCollision(axis) {
+
+    const rect = getPlayerRect();
+
+    for (const obstacle of collisionRects()) {
+
+        if (!rectsOverlap(rect, obstacle)) {
+            continue;
+        }
+
+        if (axis === "x") {
+
+            if (player.vx > 0) {
+                player.x =
+                    obstacle.x -
+                    player.width / 2 -
+                    0.5;
+            } else if (player.vx < 0) {
+                player.x =
+                    obstacle.x +
+                    obstacle.w +
+                    player.width / 2 +
+                    0.5;
+            }
+
+            player.vx = 0;
+        }
+
+        if (axis === "y") {
+
+            if (player.vy > 0) {
+                player.y =
+                    obstacle.y -
+                    player.height / 2 -
+                    0.5;
+            } else if (player.vy < 0) {
+                player.y =
+                    obstacle.y +
+                    obstacle.h +
+                    player.height / 2 +
+                    0.5;
+            }
+
+            player.vy = 0;
+        }
+    }
+
+    player.x =
+        clamp(
+            player.x,
+            25 + player.width / 2,
+            W - 25 - player.width / 2
+        );
+
+    player.y =
+        clamp(
+            player.y,
+            25 + player.height / 2,
+            H - 25 - player.height / 2
+        );
+}
+
+/* =========================================================
+   PLAYER
+========================================================= */
+
+function updatePlayer(dt) {
+
+    if (missionState !== "active") {
+        return;
+    }
+
+    let dx = 0;
+    let dy = 0;
+
+    if (keys["w"] || keys["arrowup"]) {
+        dy -= 1;
+    }
+
+    if (keys["s"] || keys["arrowdown"]) {
+        dy += 1;
+    }
+
+    if (keys["a"] || keys["arrowleft"]) {
+        dx -= 1;
+    }
+
+    if (keys["d"] || keys["arrowright"]) {
+        dx += 1;
+    }
+
+    const magnitude =
+        Math.hypot(dx, dy);
+
+    if (magnitude > 0) {
+        dx /= magnitude;
+        dy /= magnitude;
+
+        player.moving = true;
+
+        player.vx =
+            dx * player.speed;
+
+        player.vy =
+            dy * player.speed;
+
+        if (Math.abs(dx) > Math.abs(dy)) {
+            player.facing =
+                dx > 0 ? "right" : "left";
+        } else {
+            player.facing =
+                dy > 0 ? "down" : "up";
+        }
+
+        player.walkTime += dt * 10;
+    } else {
+        player.moving = false;
+
+        player.vx *= 0.7;
+        player.vy *= 0.7;
+    }
+
+    player.x += player.vx * dt;
+    resolvePlayerCollision("x");
+
+    player.y += player.vy * dt;
+    resolvePlayerCollision("y");
+
+    player.breathTime += dt;
+}
+
+/* =========================================================
+   CRACKED FLOOR
+========================================================= */
+
+function updateCrackedFloor() {
+
+    if (missionState !== "active") {
+        return;
+    }
+
+    for (const zone of crackedZones) {
+
+        const inside =
+            circleRectCollision(
+                player.x,
+                player.y,
+                7,
+                zone
+            );
+
+        if (inside) {
+
+            // Mild continuous stability drain,
+            // intentionally kept low so the hazard is fair.
+            if (Math.random() < 0.018) {
+                damagePlayer(2);
+            }
+        }
+    }
+}
+
+/* =========================================================
+   SURVIVOR DETECTION
+========================================================= */
+
+function updateSurvivors() {
+
+    if (missionState !== "active") {
+        return;
+    }
+
+    for (const survivor of survivors) {
+
+        if (survivor.rescued) {
+            continue;
+        }
+
+        const distance =
+            Math.hypot(
+                player.x - survivor.x,
+                player.y - survivor.y
+            );
+
+        if (
+            !survivor.detected &&
+            distance <= 105
+        ) {
+            survivor.detected = true;
+
+            foundSurvivors++;
+
+            addScore(
+                50,
+                "SURVIVOR DISCOVERED",
+                survivor.x,
+                survivor.y
+            );
+
+            addMessage(
+                `SURVIVOR ${survivor.id} DETECTED`
+            );
+
+            updateObjectiveProgress();
+        }
+
+        if (
+            survivor.detected &&
+            !survivor.rescued &&
+            distance <= 48
+        ) {
+
+            if (rescueState.survivor === null) {
+                rescueState.survivor =
+                    survivor;
+
+                rescueState.progress = 0;
+
+                rescueStartTime =
+                    performance.now();
+
+                addMessage(
+                    "HOLD E TO RESCUE"
+                );
+            }
+
+        } else if (
+            rescueState.survivor === survivor &&
+            distance > 55
+        ) {
+            cancelRescue();
+        }
+    }
+}
+
+/* =========================================================
+   RESCUE
+========================================================= */
+
+function updateRescue(dt) {
+
+    if (
+        missionState !== "active" ||
+        !rescueState.survivor
+    ) {
+        return;
+    }
+
+    const survivor =
+        rescueState.survivor;
+
+    if (
+        survivor.rescued ||
+        !survivor.detected
+    ) {
+        cancelRescue();
+        return;
+    }
+
+    const distance =
+        Math.hypot(
+            player.x - survivor.x,
+            player.y - survivor.y
+        );
+
+    if (distance > 55) {
+        cancelRescue();
+        return;
+    }
+
+    if (keys["e"]) {
+
+        rescueState.progress +=
+            dt * 1000;
+
+        const percentage =
+            clamp(
+                rescueState.progress /
+                rescueState.duration,
+                0,
+                1
+            );
+
+        ui.rescueProgressFill.style.width =
+            `${percentage * 100}%`;
+
+        if (rescueState.progress >=
+            rescueState.duration) {
+
+            completeRescue(
+                survivor
+            );
+        }
+
+    } else {
+
+        rescueState.progress = 0;
+
+        ui.rescueProgressFill.style.width =
+            "0%";
+    }
+
+    ui.interactionPrompt.classList.remove(
+        "hidden"
+    );
+}
+
+function cancelRescue() {
+
+    rescueState.survivor = null;
+    rescueState.progress = 0;
+
+    ui.rescueProgressFill.style.width =
+        "0%";
+
+    ui.interactionPrompt.classList.add(
+        "hidden"
+    );
+}
+
+function completeRescue(survivor) {
+
+    survivor.rescued = true;
+
+    survivor.hidden = false;
+
+    rescuedSurvivors++;
+
+    const rescueDuration =
+        (performance.now() -
+            rescueStartTime) / 1000;
+
+    survivor.rescueTime =
+        rescueDuration;
+
+    let rescuePoints = 500;
+
+    const fastBonus =
+        Math.max(
+            0,
+            Math.round(
+                250 -
+                (rescueDuration - 2) * 90
+            )
+        );
+
+    const now =
+        performance.now();
+
+    const comboWindow = 9000;
+
+    if (
+        lastRescueTime > 0 &&
+        now - lastRescueTime <
+        comboWindow
+    ) {
+        combo++;
+    } else {
+        combo = 1;
+    }
+
+    lastRescueTime = now;
+
+    const comboBonus =
+        combo >= 2
+            ? Math.min(250, combo * 50)
+            : 0;
+
+    addScore(
+        rescuePoints,
+        "SURVIVOR RESCUED",
+        survivor.x,
+        survivor.y
+    );
+
+    if (fastBonus > 0) {
+        addScore(
+            fastBonus,
+            "FAST RESCUE",
+            survivor.x,
+            survivor.y - 24
+        );
+    }
+
+    if (comboBonus > 0) {
+        addScore(
+            comboBonus,
+            `RESCUE COMBO x${combo}`,
+            survivor.x,
+            survivor.y - 45
+        );
+    }
+
+    addMessage(
+        `SURVIVOR ${survivor.id} RESCUED`
+    );
+
+    spawnRescueCelebration(
+        survivor.x,
+        survivor.y
+    );
+
+    updateObjectiveProgress();
+
+    cancelRescue();
+
+    // After all three survivors are rescued,
+    // objective switches to evacuation.
+    if (rescuedSurvivors === 3) {
+        objectiveIndex = 3;
+
+        addMessage(
+            "ALL SURVIVORS SECURED"
+        );
+
+        addMessage(
+            "REACH EMERGENCY EXIT"
+        );
+
+        setObjective(
+            "REACH THE EMERGENCY EXIT"
+        );
+
+        setMissionStep(4);
+    }
+}
+
+/* =========================================================
+   EXIT
+========================================================= */
+
+const emergencyExit = {
+    x: 1030,
+    y: 78,
+    w: 100,
+    h: 38
+};
+
+function isPlayerAtExit() {
+
+    const exitRect = {
+        x: emergencyExit.x,
+        y: emergencyExit.y,
+        w: emergencyExit.w,
+        h: emergencyExit.h
+    };
+
+    return circleRectCollision(
+        player.x,
+        player.y,
+        30,
+        exitRect
+    );
+}
+
+function updateExit() {
+
+    if (
+        missionState !== "active" ||
+        rescuedSurvivors !== 3
+    ) {
+        return;
+    }
+
+    if (isPlayerAtExit()) {
+
+        completeMission();
+    }
+}
+
+/* =========================================================
+   MISSION PROGRESSION
+========================================================= */
+
+function setObjective(text) {
+    ui.objectiveText.textContent =
+        text;
+}
+
+function setMissionStep(step) {
+
+    for (let i = 1; i <= 4; i++) {
+
+        const el =
+            $(`step${i}`);
+
+        el.classList.remove(
+            "active",
+            "complete"
+        );
+
+        if (i < step) {
+            el.classList.add(
+                "complete"
+            );
+        }
+
+        if (i === step) {
+            el.classList.add(
+                "active"
+            );
+        }
+    }
+
+    const progress =
+        ((step - 1) / 3) * 100;
+
+    ui.missionProgress.style.width =
+        `${progress}%`;
+}
+
+function updateObjectiveProgress() {
+
+    if (
+        rescuedSurvivors === 0 &&
+        foundSurvivors === 0
+    ) {
+        setObjective(
+            "ENTER THE BUILDING"
+        );
+
+        setMissionStep(1);
+
+        return;
+    }
+
+    if (
+        rescuedSurvivors < 3
+    ) {
+
+        if (
+            foundSurvivors <
+            3
+        ) {
+            setObjective(
+                `SEARCH FOR SURVIVORS — ${rescuedSurvivors}/3 RESCUED`
+            );
+
+            setMissionStep(2);
+
+        } else {
+
+            setObjective(
+                `RESCUE REMAINING SURVIVORS — ${rescuedSurvivors}/3`
+            );
+
+            setMissionStep(3);
+        }
+    }
+}
+
+/* =========================================================
+   SCORE
+========================================================= */
+
+function addScore(
+    amount,
+    reason,
+    x,
+    y
+) {
+
+    score += amount;
+
+    score =
+        Math.max(0, score);
+
+    updateScoreUI();
+
+    scorePopups.push({
+        x,
+        y,
+        amount,
+        reason,
+        life: 1.2
+    });
+}
+
+function updateScoreUI() {
+
+    ui.score.textContent =
+        String(Math.round(score))
+            .padStart(6, "0");
+}
+
+function updateScorePopups(dt) {
+
+    for (const popup of scorePopups) {
+
+        popup.life -= dt;
+        popup.y -= 25 * dt;
+    }
+
+    scorePopups =
+        scorePopups.filter(
+            p => p.life > 0
+        );
+}
+
+/* =========================================================
+   PARTICLES
+========================================================= */
+
+function spawnDustBurst(
+    x,
+    y,
+    count
+) {
+
+    for (let i = 0; i < count; i++) {
+
+        particles.push({
+            x,
+            y,
+            vx: randomRange(-35, 35),
+            vy: randomRange(-30, 30),
+            life: randomRange(0.35, 0.8),
+            size: randomRange(1.5, 4),
+            type: "dust"
+        });
+    }
+}
+
+function spawnImpactParticles(
+    x,
+    y
+) {
+
+    for (let i = 0; i < 8; i++) {
+
+        particles.push({
+            x,
+            y,
+            vx: randomRange(-55, 55),
+            vy: randomRange(-55, 55),
+            life: randomRange(0.25, 0.55),
+            size: randomRange(1, 3),
+            type: "impact"
+        });
+    }
+}
+
+function spawnRescueCelebration(
+    x,
+    y
+) {
+
+    for (let i = 0; i < 18; i++) {
+
+        particles.push({
+            x,
+            y,
+            vx: randomRange(-60, 60),
+            vy: randomRange(-80, 30),
+            life: randomRange(0.6, 1.1),
+            size: randomRange(2, 4),
+            type: "rescue"
+        });
+    }
+}
+
+function updateParticles(dt) {
+
+    for (const p of particles) {
+
+        p.life -= dt;
+
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+
+        if (p.type === "dust") {
+            p.vx *= 0.97;
+            p.vy *= 0.97;
+        }
+
+        if (p.type === "rescue") {
+            p.vy += 50 * dt;
+        }
+    }
+
+    particles =
+        particles.filter(
+            p => p.life > 0
+        );
+}
+
+/* =========================================================
+   SCORE POPUPS
+========================================================= */
+
+function drawScorePopups() {
+
+    ctx.save();
+
+    for (const popup of scorePopups) {
+
+        ctx.globalAlpha =
+            clamp(
+                popup.life,
+                0,
+                1
+            );
+
+        ctx.textAlign = "center";
+
+        ctx.font =
+            "900 12px Segoe UI, Arial";
+
+        ctx.fillStyle =
+            COLORS.orangeBright;
+
+        ctx.fillText(
+            `+${popup.amount}`,
+            popup.x,
+            popup.y
+        );
+
+        ctx.font =
+            "700 7px Segoe UI, Arial";
+
+        ctx.fillStyle =
+            "#c7d0d4";
+
+        ctx.fillText(
+            popup.reason,
+            popup.x,
+            popup.y + 11
+        );
+    }
+
+    ctx.restore();
+}
+
+/* =========================================================
+   COMMUNICATIONS
+========================================================= */
+
+function addMessage(text) {
+
+    messages.unshift({
+        time: formatMissionTime(
+            MISSION_TIME -
+            remainingTime
+        ),
+        text
+    });
+
+    messages =
+        messages.slice(0, 6);
+
+    renderMessages();
+}
+
+function renderMessages() {
+
+    ui.commsLog.innerHTML = "";
+
+    for (const msg of messages) {
+
+        const line =
+            document.createElement(
+                "div"
+            );
+
+        line.className =
+            "comm-line";
+
+        line.innerHTML = `
+            <span>${msg.time}</span>
+            <strong>${msg.text}</strong>
+        `;
+
+        ui.commsLog.appendChild(
+            line
+        );
+    }
+}
+
+/* =========================================================
+   TIMER
+========================================================= */
+
+function updateTimer() {
+
+    if (missionState !== "active") {
+        return;
+    }
+
+    const elapsed =
+        (performance.now() -
+            missionStartTime) / 1000;
+
+    remainingTime =
+        Math.max(
+            0,
+            MISSION_TIME -
+            elapsed
+        );
+
+    ui.timer.textContent =
+        formatTimer(remainingTime);
+
+    updateTimerWarning();
+
+    if (remainingTime <= 0) {
+        remainingTime = 0;
+
+        ui.timer.textContent =
+            "00:00";
+
+        failMission();
+    }
+}
+
+function updateTimerWarning() {
+
+    ui.timerBox.classList.remove(
+        "warning",
+        "urgent",
+        "critical"
+    );
+
+    ui.missionStatus.classList.remove(
+        "warning",
+        "critical"
+    );
+
+    let level = "";
+
+    if (remainingTime <= 5) {
+
+        level = "critical";
+
+        ui.timerBox.classList.add(
+            "critical"
+        );
+
+        ui.missionStatus.classList.add(
+            "critical"
+        );
+
+        setMissionStatus(
+            "CRITICAL"
+        );
+
+    } else if (remainingTime <= 15) {
+
+        level = "urgent";
+
+        ui.timerBox.classList.add(
+            "urgent"
+        );
+
+        ui.missionStatus.classList.add(
+            "warning"
+        );
+
+        setMissionStatus(
+            "URGENT"
+        );
+
+    } else if (remainingTime <= 30) {
+
+        level = "warning";
+
+        ui.timerBox.classList.add(
+            "warning"
+        );
+
+        ui.missionStatus.classList.add(
+            "warning"
+        );
+
+        setMissionStatus(
+            "WARNING"
+        );
+
+    } else {
+
+        setMissionStatus(
+            "ACTIVE"
+        );
+    }
+
+    if (
+        level !== lastTimerWarning &&
+        level !== ""
+    ) {
+
+        if (level === "warning") {
+            addMessage(
+                "30 SECONDS REMAINING"
+            );
+        }
+
+        if (level === "urgent") {
+            addMessage(
+                "15 SECONDS — URGENCY INCREASED"
+            );
+        }
+
+        if (level === "critical") {
+            addMessage(
+                "5 SECONDS — CRITICAL"
+            );
+        }
+
+        lastTimerWarning =
+            level;
+    }
+}
+
+function formatTimer(seconds) {
+
+    const total =
+        Math.max(
+            0,
+            Math.ceil(seconds)
+        );
+
+    const minutes =
+        Math.floor(total / 60);
+
+    const secs =
+        total % 60;
+
+    return `${String(minutes).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+}
+
+function formatMissionTime(secondsElapsed) {
+
+    const total =
+        Math.max(
+            0,
+            Math.floor(secondsElapsed)
+        );
+
+    const minutes =
+        Math.floor(total / 60);
+
+    const seconds =
+        total % 60;
+
+    return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+}
+
+/* =========================================================
+   MISSION STATUS
+========================================================= */
+
+function setMissionStatus(status) {
+
+    ui.missionStatus.classList.remove(
+        "ready",
+        "active",
+        "warning",
+        "critical",
+        "lost"
+    );
+
+    if (status === "ACTIVE") {
+        ui.missionStatus.classList.add(
+            "active"
+        );
+    }
+
+    if (status === "WARNING") {
+        ui.missionStatus.classList.add(
+            "warning"
+        );
+    }
+
+    if (status === "URGENT") {
+        ui.missionStatus.classList.add(
+            "warning"
+        );
+    }
+
+    if (status === "CRITICAL") {
+        ui.missionStatus.classList.add(
+            "critical"
+        );
+    }
+
+    if (status === "TIME EXPIRED") {
+        ui.missionStatus.classList.add(
+            "lost"
+        );
+    }
+
+    ui.missionStatus.childNodes[
+        ui.missionStatus.childNodes.length - 1
+    ].textContent = ` ${status}`;
+}
+
+/* =========================================================
+   MISSION START
+========================================================= */
+
+function startMission() {
+
+    missionState =
+        "active";
+
+    missionStartTime =
+        performance.now();
+
+    remainingTime =
+        MISSION_TIME;
+
+    score = 0;
+
+    foundSurvivors = 0;
+    rescuedSurvivors = 0;
+
+    stability = 100;
+
+    combo = 0;
+    lastRescueTime = 0;
+
+    lastTimerWarning = "";
+
+    objectiveIndex = 0;
+
+    resetSurvivors();
+    resetHazards();
+    resetEarthquake();
+
+    particles = [];
+    scorePopups = [];
+    messages = [];
+
+    player.x = 130;
+    player.y = 590;
+
+    player.vx = 0;
+    player.vy = 0;
+
+    rescueState.survivor =
+        null;
+
+    rescueState.progress =
+        0;
+
+    ui.missionOverlay.classList.add(
+        "hidden"
+    );
+
+    ui.resultOverlay.classList.add(
+        "hidden"
+    );
+
+    ui.timerBox.classList.remove(
+        "warning",
+        "urgent",
+        "critical"
+    );
+
+    ui.timer.textContent =
+        "01:12";
+
+    updateScoreUI();
+
+    updateStability(0);
+
+    ui.foundCount.textContent =
+        "0 / 3";
+
+    ui.rescuedCount.textContent =
+        "0 / 3";
+
+    ui.remainingCount.textContent =
+        "3";
+
+    setMissionStatus(
+        "ACTIVE"
+    );
+
+    setObjective(
+        "ENTER THE BUILDING"
+    );
+
+    setMissionStep(1);
+
+    addMessage(
+        "EMERGENCY COMMUNICATION ONLINE"
+    );
+
+    addMessage(
+        "SEARCH AREA A"
+    );
+
+    addMessage(
+        "BUILDING INSTABILITY: LOW"
+    );
+
+    updateObjectiveProgress();
+}
+
+/* =========================================================
+   MISSION FAIL
+========================================================= */
+
+function failMission() {
+
+    if (missionState !== "active") {
+        return;
+    }
+
+    missionState =
+        "lost";
+
+    cancelRescue();
+
+    setMissionStatus(
+        "TIME EXPIRED"
+    );
+
+    addMessage(
+        "MISSION FAILED — TIME EXPIRED"
+    );
+
+    setObjective(
+        "MISSION FAILED"
+    );
+
+    showResult(false);
+}
+
+/* =========================================================
+   MISSION COMPLETE
+========================================================= */
+
+function completeMission() {
+
+    if (missionState !== "active") {
+        return;
+    }
+
+    if (rescuedSurvivors !== 3) {
+        return;
+    }
+
+    missionState =
+        "won";
+
+    cancelRescue();
+
+    const evacuationBonus =
+        1000;
+
+    addScore(
+        evacuationBonus,
+        "SAFE EVACUATION",
+        emergencyExit.x +
+        emergencyExit.w / 2,
+        emergencyExit.y
+    );
+
+    setMissionStatus(
+        "COMPLETE"
+    );
+
+    addMessage(
+        "MISSION COMPLETE"
+    );
+
+    addMessage(
+        "ALL SURVIVORS EVACUATED"
+    );
+
+    setObjective(
+        "MISSION COMPLETE"
+    );
+
+    setMissionStep(4);
+
+    showResult(true);
+}
+
+/* =========================================================
+   RESULT SCREEN
+========================================================= */
+
+function calculateEfficiency() {
+
+    const survivorEfficiency =
+        rescuedSurvivors / 3;
+
+    const timeEfficiency =
+        remainingTime /
+        MISSION_TIME;
+
+    const stabilityEfficiency =
+        stability / 100;
+
+    let efficiency =
+        (
+            survivorEfficiency * 0.55 +
+            timeEfficiency * 0.25 +
+            stabilityEfficiency * 0.20
+        ) * 100;
+
+    if (missionState === "won") {
+        efficiency += 8;
+    }
+
+    return clamp(
+        Math.round(efficiency),
+        0,
+        100
+    );
+}
+
+function calculateGrade(
+    efficiency
+) {
+
+    if (
+        rescuedSurvivors === 3 &&
+        efficiency >= 90
+    ) {
+        return "S";
+    }
+
+    if (
+        rescuedSurvivors === 3 &&
+        efficiency >= 75
+    ) {
+        return "A";
+    }
+
+    if (
+        rescuedSurvivors >= 2 &&
+        efficiency >= 55
+    ) {
+        return "B";
+    }
+
+    return "C";
+}
+
+function gradeMessage(
+    grade
+) {
+
+    const messages = {
+        S: "Exceptional response. Fast, controlled and highly efficient.",
+        A: "Excellent emergency response with strong evacuation performance.",
+        B: "Successful response. Improve speed and stability management.",
+        C: "Response completed, but the building situation required more efficient handling."
+    };
+
+    return messages[grade];
+}
+
+function showResult(success) {
+
+    const efficiency =
+        calculateEfficiency();
+
+    const grade =
+        success
+            ? calculateGrade(
+                efficiency
+            )
+            : "C";
+
+    ui.resultSurvivors.textContent =
+        `${rescuedSurvivors} / 3`;
+
+    ui.resultScore.textContent =
+        String(
+            Math.round(score)
+        ).padStart(6, "0");
+
+    ui.resultTime.textContent =
+        formatTimer(
+            remainingTime
+        );
+
+    ui.resultEfficiency.textContent =
+        `${efficiency}%`;
+
+    ui.grade.textContent =
+        grade;
+
+    ui.gradeInfo.textContent =
+        success
+            ? gradeMessage(grade)
+            : "The mission window expired before the evacuation was completed.";
+
+    if (success) {
+
+        ui.resultBadge.textContent =
+            "MISSION COMPLETE";
+
+        ui.resultBadge.style.color =
+            "#52d99b";
+
+        ui.grade.style.color =
+            "#52d99b";
+
+    } else {
+
+        ui.resultBadge.textContent =
+            "MISSION FAILED";
+
+        ui.resultBadge.style.color =
+            "#ff4d42";
+
+        ui.grade.style.color =
+            "#ff4d42";
+    }
+
+    ui.resultOverlay.classList.remove(
+        "hidden"
+    );
+}
+
+/* =========================================================
+   DRAWING
+========================================================= */
+
+function drawGame() {
+
+    ctx.clearRect(
+        0,
+        0,
+        W,
+        H
+    );
+
+    ctx.save();
+
+    updateCameraShake();
+
+    ctx.translate(
+        camera.shakeX,
+        camera.shakeY
+    );
+
+    drawBackground();
+
+    drawFloor();
+
+    drawCrackedZones();
+
+    drawWalls();
+
+    drawDoors();
+
+    drawObstacles();
+
+    drawHazards();
+
+    drawEmergencyExit();
+
+    drawSurvivors();
+
+    drawParticles();
+
+    drawPlayer();
+
+    drawLighting();
+
+    drawScorePopups();
+
+    ctx.restore();
+}
+
+/* =========================================================
+   CAMERA
+========================================================= */
+
+function updateCameraShake() {
+
+    if (
+        earthquakeSystem.active
+    ) {
+
+        const amount =
+            earthquakeSystem.shake;
+
+        camera.shakeX =
+            randomRange(
+                -amount,
+                amount
+            );
+
+        camera.shakeY =
+            randomRange(
+                -amount,
+                amount
+            );
+
+    } else {
+
+        camera.shakeX *= 0.75;
+        camera.shakeY *= 0.75;
+    }
+}
+
+/* =========================================================
+   BACKGROUND
+========================================================= */
+
+function drawBackground() {
+
+    const gradient =
+        ctx.createLinearGradient(
+            0,
+            0,
+            0,
+            H
+        );
+
+    gradient.addColorStop(
+        0,
+        "#10181d"
+    );
+
+    gradient.addColorStop(
+        1,
+        "#0b1216"
+    );
+
+    ctx.fillStyle =
+        gradient;
+
+    ctx.fillRect(
+        0,
+        0,
+        W,
+        H
+    );
+}
+
+/* =========================================================
+   FLOOR
+========================================================= */
+
+function drawFloor() {
+
+    ctx.fillStyle =
+        COLORS.floor;
+
+    ctx.fillRect(
+        47,
+        47,
+        1106,
+        606
+    );
+
+    // Tile grid
+    ctx.strokeStyle =
+        "rgba(255,255,255,0.025)";
+
+    ctx.lineWidth = 1;
+
+    for (
+        let x = 47;
+        x <= 1153;
+        x += 36
+    ) {
+
+        ctx.beginPath();
+
+        ctx.moveTo(
+            x,
+            47
+        );
+
+        ctx.lineTo(
+            x,
+            653
+        );
+
+        ctx.stroke();
+    }
+
+    for (
+        let y = 47;
+        y <= 653;
+        y += 36
+    ) {
+
+        ctx.beginPath();
+
+        ctx.moveTo(
+            47,
+            y
+        );
+
+        ctx.lineTo(
+            1153,
+            y
+        );
+
+        ctx.stroke();
+    }
+
+    // Hallway
+    ctx.fillStyle =
+        "rgba(90,110,115,0.07)";
+
+    ctx.fillRect(
+        420,
+        47,
+        330,
+        606
+    );
+
+    // Room labels
+    drawRoomLabel(
+        "ROOM A",
+        125,
+        78
+    );
+
+    drawRoomLabel(
+        "CENTRAL HALL",
+        500,
+        78
+    );
+
+    drawRoomLabel(
+        "ROOM B",
+        820,
+        78
+    );
+
+    drawRoomLabel(
+        "STORAGE",
+        950,
+        520
+    );
+
+    drawRoomLabel(
+        "ENTRANCE",
+        72,
+        615
+    );
+}
+
+function drawRoomLabel(
+    text,
+    x,
+    y
+) {
+
+    ctx.save();
+
+    ctx.fillStyle =
+        "rgba(180,195,200,0.25)";
+
+    ctx.font =
+        "800 8px Segoe UI, Arial";
+
+    ctx.letterSpacing = "2px";
+
+    ctx.fillText(
+        text,
+        x,
+        y
+    );
+
+    ctx.restore();
+}
+
+/* =========================================================
+   CRACKS
+========================================================= */
+
+function drawCrackedZones() {
+
+    for (const zone of crackedZones) {
+
+        ctx.save();
+
+        ctx.fillStyle =
+            "rgba(100,82,40,0.09)";
+
+        ctx.fillRect(
+            zone.x,
+            zone.y,
+            zone.w,
+            zone.h
+        );
+
+        ctx.strokeStyle =
+            "rgba(230,190,80,0.18)";
+
+        ctx.setLineDash([
+            5,
+            5
+        ]);
+
+        ctx.strokeRect(
+            zone.x,
+            zone.y,
+            zone.w,
+            zone.h
+        );
+
+        ctx.setLineDash([]);
+
+        ctx.strokeStyle =
+            "rgba(70,75,75,0.8)";
+
+        ctx.lineWidth = 2;
+
+        const cx =
+            zone.x +
+            zone.w * 0.48;
+
+        const cy =
+            zone.y +
+            zone.h * 0.5;
+
+        ctx.beginPath();
+
+        ctx.moveTo(
+            cx,
+            cy
+        );
+
+        ctx.lineTo(
+            cx - 18,
+            cy - 13
+        );
+
+        ctx.lineTo(
+            cx - 27,
+            cy - 29
+        );
+
+        ctx.moveTo(
+            cx,
+            cy
+        );
+
+        ctx.lineTo(
+            cx + 21,
+            cy - 8
+        );
+
+        ctx.lineTo(
+            cx + 34,
+            cy - 24
+        );
+
+        ctx.moveTo(
+            cx,
+            cy
+        );
+
+        ctx.lineTo(
+            cx + 9,
+            cy + 20
+        );
+
+        ctx.lineTo(
+            cx - 7,
+            cy + 31
+        );
+
+        ctx.stroke();
+
+        ctx.restore();
+    }
+}
+
+/* =========================================================
+   WALLS
+========================================================= */
+
+function drawWalls() {
+
+    for (const wall of walls) {
+
+        ctx.save();
+
+        const gradient =
+            ctx.createLinearGradient(
+                wall.x,
+                wall.y,
+                wall.x + wall.w,
+                wall.y + wall.h
+            );
+
+        gradient.addColorStop(
+            0,
+            "#0b1115"
+        );
+
+        gradient.addColorStop(
+            1,
+            "#202d33"
+        );
+
+        ctx.fillStyle =
+            gradient;
+
+        ctx.fillRect(
+            wall.x,
+            wall.y,
+            wall.w,
+            wall.h
+        );
+
+        ctx.strokeStyle =
+            COLORS.wallEdge;
+
+        ctx.lineWidth = 1;
+
+        ctx.strokeRect(
+            wall.x,
+            wall.y,
+            wall.w,
+            wall.h
+        );
+
+        ctx.restore();
+    }
+}
+
+/* =========================================================
+   DOORS
+========================================================= */
+
+function drawDoors() {
+
+    for (const door of doors) {
+
+        if (door.open) {
+
+            ctx.fillStyle =
+                "rgba(82,217,155,0.08)";
+
+            ctx.fillRect(
+                door.x,
+                door.y,
+                door.w,
+                door.h
+            );
+
+            ctx.strokeStyle =
+                "rgba(82,217,155,0.3)";
+
+        } else {
+
+            ctx.fillStyle =
+                "rgba(255,77,66,0.1)";
+
+            ctx.fillRect(
+                door.x,
+                door.y,
+                door.w,
+                door.h
+            );
+
+            ctx.strokeStyle =
+                "rgba(255,77,66,0.5)";
+        }
+
+        ctx.strokeRect(
+            door.x,
+            door.y,
+            door.w,
+            door.h
+        );
+    }
+}
+
+/* =========================================================
+   OBSTACLES
+========================================================= */
+
+function drawObstacles() {
+
+    for (const o of obstacles) {
+
+        const shake =
+            earthquakeSystem.active
+                ? Math.sin(
+                    performance.now() * 0.03 +
+                    o.x
+                ) *
+                earthquakeSystem.intensity *
+                1.8
+                : 0;
+
+        if (o.type === "debris") {
+            drawDebris(
+                o.x + shake,
+                o.y,
+                o.w,
+                o.h
+            );
+        } else {
+            drawFurniture(
+                o.x + shake,
+                o.y,
+                o.w,
+                o.h
+            );
+        }
+    }
+}
+
+function drawDebris(
+    x,
+    y,
+    w,
+    h
+) {
+
+    ctx.save();
+
+    ctx.fillStyle =
+        "#343b3d";
+
+    ctx.fillRect(
+        x,
+        y,
+        w,
+        h
+    );
+
+    ctx.strokeStyle =
+        "#626a69";
+
+    ctx.strokeRect(
+        x,
+        y,
+        w,
+        h
+    );
+
+    for (
+        let i = 0;
+        i < 8;
+        i++
+    ) {
+
+        const px =
+            x + randomDeterministic(
+                i,
+                w
+            );
+
+        const py =
+            y + randomDeterministic(
+                i + 9,
+                h
+            );
+
+        const size =
+            4 +
+            randomDeterministic(
+                i + 12,
+                7
+            );
+
+        ctx.fillStyle =
+            "#525958";
+
+        ctx.fillRect(
+            px,
+            py,
+            size,
+            size
+        );
+    }
+
+    ctx.restore();
+}
+
+function drawFurniture(
+    x,
+    y,
+    w,
+    h
+) {
+
+    ctx.save();
+
+    ctx.fillStyle =
+        "#28343a";
+
+    ctx.fillRect(
+        x,
+        y,
+        w,
+        h
+    );
+
+    ctx.strokeStyle =
+        "#536269";
+
+    ctx.strokeRect(
+        x,
+        y,
+        w,
+        h
+    );
+
+    ctx.fillStyle =
+        "rgba(255,255,255,0.08)";
+
+    ctx.fillRect(
+        x + 5,
+        y + 5,
+        w - 10,
+        5
+    );
+
+    ctx.restore();
+}
+
+/* =========================================================
+   HAZARD DRAWING
+========================================================= */
+
+function drawHazards() {
+
+    for (const hazard of hazards) {
+
+        ctx.save();
+
+        if (hazard.warning) {
+
+            const pulse =
+                0.5 +
+                Math.sin(
+                    performance.now() *
+                    0.012
+                ) *
+                0.5;
+
+            ctx.strokeStyle =
+                `rgba(255,77,66,${0.3 + pulse * 0.6})`;
+
+            ctx.lineWidth = 2;
+
+            ctx.setLineDash([
+                5,
+                5
+            ]);
+
+            ctx.beginPath();
+
+            ctx.arc(
+                hazard.x,
+                hazard.y,
+                hazard.radius +
+                8 +
+                pulse * 5,
+                0,
+                Math.PI * 2
+            );
+
+            ctx.stroke();
+
+            ctx.setLineDash([]);
+
+            drawHazardTriangle(
+                hazard.x,
+                hazard.y -
+                hazard.radius -
+                15,
+                pulse
+            );
+        }
+
+        if (hazard.active) {
+
+            ctx.fillStyle =
+                "rgba(255,70,50,0.16)";
+
+            ctx.beginPath();
+
+            ctx.arc(
+                hazard.x,
+                hazard.y,
+                hazard.radius + 8,
+                0,
+                Math.PI * 2
+            );
+
+            ctx.fill();
+
+            ctx.strokeStyle =
+                COLORS.red;
+
+            ctx.lineWidth = 2;
+
+            ctx.stroke();
+        }
+
+        if (
+            hazard.type === "falling"
+        ) {
+
+            ctx.fillStyle =
+                hazard.active
+                    ? "#4d4f4d"
+                    : "#3a4141";
+
+            ctx.fillRect(
+                hazard.x - 8,
+                hazard.y - 7,
+                16,
+                14
+            );
+
+            ctx.strokeStyle =
+                "#707572";
+
+            ctx.strokeRect(
+                hazard.x - 8,
+                hazard.y - 7,
+                16,
+                14
+            );
+
+        } else {
+
+            ctx.strokeStyle =
+                hazard.active
+                    ? "#ff7d55"
+                    : "#6b716f";
+
+            ctx.lineWidth = 2;
+
+            ctx.strokeRect(
+                hazard.x - 17,
+                hazard.y - 17,
+                34,
+                34
+            );
+        }
+
+        ctx.restore();
+    }
+}
+
+function drawHazardTriangle(
+    x,
+    y,
+    pulse
+) {
+
+    ctx.save();
+
+    ctx.fillStyle =
+        `rgba(255,77,66,${0.55 + pulse * 0.3})`;
+
+    ctx.beginPath();
+
+    ctx.moveTo(
+        x,
+        y - 8
+    );
+
+    ctx.lineTo(
+        x + 8,
+        y + 7
+    );
+
+    ctx.lineTo(
+        x - 8,
+        y + 7
+    );
+
+    ctx.closePath();
+
+    ctx.fill();
+
+    ctx.fillStyle =
+        "#120b0a";
+
+    ctx.font =
+        "900 9px Arial";
+
+    ctx.textAlign =
+        "center";
+
+    ctx.fillText(
+        "!",
+        x,
+        y + 4
+    );
+
+    ctx.restore();
+}
+
+/* =========================================================
+   EXIT
+========================================================= */
+
+function drawEmergencyExit() {
+
+    ctx.save();
+
+    const active =
+        rescuedSurvivors === 3;
+
+    ctx.fillStyle =
+        active
+            ? "rgba(82,217,155,0.16)"
+            : "rgba(255,157,56,0.07)";
+
+    ctx.fillRect(
+        emergencyExit.x,
+        emergencyExit.y,
+        emergencyExit.w,
+        emergencyExit.h
+    );
+
+    ctx.strokeStyle =
+        active
+            ? COLORS.green
+            : "rgba(255,157,56,0.4)";
+
+    ctx.lineWidth = 2;
+
+    ctx.strokeRect(
+        emergencyExit.x,
+        emergencyExit.y,
+        emergencyExit.w,
+        emergencyExit.h
+    );
+
+    ctx.fillStyle =
+        active
+            ? COLORS.green
+            : COLORS.orange;
+
+    ctx.font =
+        "900 9px Segoe UI, Arial";
+
+    ctx.textAlign =
+        "center";
+
+    ctx.fillText(
+        active
+            ? "EMERGENCY EXIT"
+            : "EXIT",
+        emergencyExit.x +
+        emergencyExit.w / 2,
+        emergencyExit.y + 16
+    );
+
+    ctx.restore();
+}
+
+/* =========================================================
+   SURVIVORS
+========================================================= */
+
+function drawSurvivors() {
+
+    for (const s of survivors) {
+
+        if (
+            !s.detected &&
+            !s.rescued
+        ) {
+
+            // subtle hidden detection hint
+            ctx.save();
+
+            ctx.strokeStyle =
+                "rgba(255,255,255,0.06)";
+
+            ctx.beginPath();
+
+            ctx.arc(
+                s.x,
+                s.y,
+                13,
+                0,
+                Math.PI * 2
+            );
+
+            ctx.stroke();
+
+            ctx.restore();
+
+            continue;
+        }
+
+        if (s.rescued) {
+
+            drawRescuedSurvivor(
+                s
+            );
+
+            continue;
+        }
+
+        drawSurvivor(
+            s
+        );
+    }
+}
+
+function drawSurvivor(
+    s
+) {
+
+    ctx.save();
+
+    const pulse =
+        1 +
+        Math.sin(
+            performance.now() *
+            0.008
+        ) *
+        0.1;
+
+    ctx.strokeStyle =
+        COLORS.orange;
+
+    ctx.globalAlpha =
+        0.35;
+
+    ctx.lineWidth = 2;
+
+    ctx.beginPath();
+
+    ctx.arc(
+        s.x,
+        s.y,
+        28 * pulse,
+        0,
+        Math.PI * 2
+    );
+
+    ctx.stroke();
+
+    ctx.globalAlpha =
+        1;
+
+    // Body
+    ctx.fillStyle =
+        "#596d78";
+
+    ctx.beginPath();
+
+    ctx.arc(
+        s.x,
+        s.y - 8,
+        7,
+        0,
+        Math.PI * 2
+    );
+
+    ctx.fill();
+
+    ctx.fillStyle =
+        "#3e5662";
+
+    ctx.fillRect(
+        s.x - 8,
+        s.y,
+        16,
+        17
+    );
+
+    ctx.fillStyle =
+        "#d7e0e2";
+
+    ctx.fillRect(
+        s.x - 5,
+        s.y - 12,
+        10,
+        3
+    );
+
+    ctx.fillStyle =
+        COLORS.orange;
+
+    ctx.fillRect(
+        s.x - 6,
+        s.y + 3,
+        12,
+        3
+    );
+
+    ctx.restore();
+
+    drawSurvivorLabel(
+        s
+    );
+}
+
+function drawSurvivorLabel(
+    s
+) {
+
+    ctx.save();
+
+    ctx.textAlign =
+        "center";
+
+    ctx.font =
+        "900 8px Segoe UI, Arial";
+
+    ctx.fillStyle =
+        COLORS.orange;
+
+    ctx.fillText(
+        s.id,
+        s.x,
+        s.y - 25
+    );
+
+    ctx.restore();
+}
+
+function drawRescuedSurvivor(
+    s
+) {
+
+    ctx.save();
+
+    ctx.globalAlpha =
+        0.55;
+
+    ctx.strokeStyle =
+        COLORS.green;
+
+    ctx.beginPath();
+
+    ctx.arc(
+        s.x,
+        s.y,
+        20,
+        0,
+        Math.PI * 2
+    );
+
+    ctx.stroke();
+
+    ctx.fillStyle =
+        COLORS.green;
+
+    ctx.font =
+        "900 8px Segoe UI, Arial";
+
+    ctx.textAlign =
+        "center";
+
+    ctx.fillText(
+        "RESCUED",
+        s.x,
+        s.y - 25
+    );
+
+    ctx.restore();
+}
+
+/* =========================================================
+   PLAYER DRAWING
+========================================================= */
+
+function drawPlayer() {
+
+    ctx.save();
+
+    const bob =
+        player.moving
+            ? Math.sin(
+                player.walkTime
+            ) * 1.5
+            : Math.sin(
+                player.breathTime * 2
+            ) * 0.7;
+
+    const x =
+        player.x;
+
+    const y =
+        player.y +
+        bob;
+
+    // Interaction glow
+    const glow =
+        ctx.createRadialGradient(
+            x,
+            y,
+            3,
+            x,
+            y,
+            48
+        );
+
+    glow.addColorStop(
+        0,
+        "rgba(255,157,56,0.10)"
+    );
+
+    glow.addColorStop(
+        1,
+        "rgba(255,157,56,0)"
+    );
+
+    ctx.fillStyle =
+        glow;
+
+    ctx.beginPath();
+
+    ctx.arc(
+        x,
+        y,
+        48,
+        0,
+        Math.PI * 2
+    );
+
+    ctx.fill();
+
+    // Shadow
+    ctx.fillStyle =
+        "rgba(0,0,0,0.5)";
+
+    ctx.beginPath();
+
+    ctx.ellipse(
+        x,
+        y + 16,
+        14,
+        5,
+        0,
+        0,
+        Math.PI * 2
+    );
+
+    ctx.fill();
+
+    // Legs
+    ctx.fillStyle =
+        "#20272b";
+
+    const step =
+        player.moving
+            ? Math.sin(
+                player.walkTime
+            ) * 2
+            : 0;
+
+    ctx.fillRect(
+        x - 7,
+        y + 5 + step,
+        5,
+        11
+    );
+
+    ctx.fillRect(
+        x + 2,
+        y + 5 - step,
+        5,
+        11
+    );
+
+    // Boots
+    ctx.fillStyle =
+        "#101417";
+
+    ctx.fillRect(
+        x - 9,
+        y + 14 + step,
+        7,
+        4
+    );
+
+    ctx.fillRect(
+        x + 2,
+        y + 14 - step,
+        7,
+        4
+    );
+
+    // Torso
+    ctx.fillStyle =
+        "#38464b";
+
+    ctx.fillRect(
+        x - 10,
+        y - 8,
+        20,
+        17
+    );
+
+    // Emergency vest
+    ctx.fillStyle =
+        COLORS.orange;
+
+    ctx.fillRect(
+        x - 8,
+        y - 7,
+        16,
+        13
+    );
+
+    // Reflective strips
+    ctx.fillStyle =
+        "#f5e7bb";
+
+    ctx.fillRect(
+        x - 8,
+        y - 2,
+        16,
+        2
+    );
+
+    ctx.fillRect(
+        x - 1,
+        y - 7,
+        2,
+        13
+    );
+
+    // Arms
+    ctx.strokeStyle =
+        "#c28d69";
+
+    ctx.lineWidth = 5;
+
+    ctx.beginPath();
+
+    ctx.moveTo(
+        x - 9,
+        y - 5
+    );
+
+    ctx.lineTo(
+        x - 15,
+        y + 5
+    );
+
+    ctx.moveTo(
+        x + 9,
+        y - 5
+    );
+
+    ctx.lineTo(
+        x + 15,
+        y + 3
+    );
+
+    ctx.stroke();
+
+    // Head
+    ctx.fillStyle =
+        "#c99572";
+
+    ctx.beginPath();
+
+    ctx.arc(
+        x,
+        y - 16,
+        8,
+        0,
+        Math.PI * 2
+    );
+
+    ctx.fill();
+
+    // Helmet
+    ctx.fillStyle =
+        "#d47b27";
+
+    ctx.beginPath();
+
+    ctx.arc(
+        x,
+        y - 18,
+        9,
+        Math.PI,
+        0
+    );
+
+    ctx.fill();
+
+    ctx.fillRect(
+        x - 9,
+        y - 18,
+        18,
+        3
+    );
+
+    // Visor
+    ctx.fillStyle =
+        "rgba(25,40,47,0.9)";
+
+    ctx.fillRect(
+        x - 6,
+        y - 17,
+        12,
+        3
+    );
+
+    // Radio
+    ctx.fillStyle =
+        "#182126";
+
+    ctx.fillRect(
+        x + 8,
+        y - 5,
+        4,
+        8
+    );
+
+    // Direction flashlight
+    drawFlashlight(
+        x,
+        y
+    );
+
+    ctx.restore();
+}
+
+function drawFlashlight(
+    x,
+    y
+) {
+
+    let angle = 0;
+
+    if (player.facing === "up") {
+        angle = -Math.PI / 2;
+    }
+
+    if (player.facing === "down") {
+        angle = Math.PI / 2;
+    }
+
+    if (player.facing === "left") {
+        angle = Math.PI;
+    }
+
+    if (player.facing === "right") {
+        angle = 0;
+    }
+
+    ctx.save();
+
+    ctx.translate(
+        x,
+        y
+    );
+
+    ctx.rotate(
+        angle
+    );
+
+    const gradient =
+        ctx.createLinearGradient(
+            0,
+            0,
+            100,
+            0
+        );
+
+    gradient.addColorStop(
+        0,
+        "rgba(255,220,150,0.08)"
+    );
+
+    gradient.addColorStop(
+        1,
+        "rgba(255,220,150,0)"
+    );
+
+    ctx.fillStyle =
+        gradient;
+
+    ctx.beginPath();
+
+    ctx.moveTo(
+        0,
+        0
+    );
+
+    ctx.lineTo(
+        95,
+        -27
+    );
+
+    ctx.lineTo(
+        95,
+        27
+    );
+
+    ctx.closePath();
+
+    ctx.fill();
+
+    ctx.restore();
+}
+
+/* =========================================================
+   LIGHTING
+========================================================= */
+
+function drawLighting() {
+
+    const flicker =
+        earthquakeSystem.active
+            ? (
+                0.94 -
+                Math.random() *
+                earthquakeSystem.intensity *
+                0.35
+            )
+            : 1;
+
+    ctx.save();
+
+    const overlay =
+        ctx.createRadialGradient(
+            player.x,
+            player.y,
+            45,
+            player.x,
+            player.y,
+            500
+        );
+
+    overlay.addColorStop(
+        0,
+        `rgba(0,0,0,${0.01 * flicker})`
+    );
+
+    overlay.addColorStop(
+        0.5,
+        "rgba(0,0,0,0.08)"
+    );
+
+    overlay.addColorStop(
+        1,
+        "rgba(0,0,0,0.38)"
+    );
+
+    ctx.fillStyle =
+        overlay;
+
+    ctx.fillRect(
+        0,
+        0,
+        W,
+        H
+    );
+
+    // Emergency lights
+    const lights = [
+        [110, 70],
+        [500, 70],
+        [820, 70],
+        [1090, 70],
+        [500, 430],
+        [820, 430]
+    ];
+
+    for (const [x, y] of lights) {
+
+        const radius =
+            earthquakeSystem.active
+                ? 20 +
+                  Math.random() *
+                  15
+                : 22;
+
+        const light =
+            ctx.createRadialGradient(
+                x,
+                y,
+                2,
+                x,
+                y,
+                radius
+            );
+
+        light.addColorStop(
+            0,
+            `rgba(255,70,50,${0.18 * flicker})`
+        );
+
+        light.addColorStop(
+            1,
+            "rgba(255,70,50,0)"
+        );
+
+        ctx.fillStyle =
+            light;
+
+        ctx.beginPath();
+
+        ctx.arc(
+            x,
+            y,
+            radius,
+            0,
+            Math.PI * 2
+        );
+
+        ctx.fill();
+    }
+
+    ctx.restore();
+}
+
+/* =========================================================
+   PARTICLE DRAW
+========================================================= */
+
+function drawParticles() {
+
+    ctx.save();
+
+    for (const p of particles) {
+
+        ctx.globalAlpha =
+            clamp(
+                p.life,
+                0,
+                1
+            );
+
+        if (p.type === "dust") {
+            ctx.fillStyle =
+                "#9b9183";
+        } else if (p.type === "impact") {
+            ctx.fillStyle =
+                COLORS.red;
+        } else {
+            ctx.fillStyle =
+                COLORS.green;
+        }
+
+        ctx.beginPath();
+
+        ctx.arc(
+            p.x,
+            p.y,
+            p.size,
+            0,
+            Math.PI * 2
+        );
+
+        ctx.fill();
+    }
+
+    ctx.restore();
+}
+
+/* =========================================================
+   UTILITIES
+========================================================= */
+
+function clamp(
+    value,
+    min,
+    max
+) {
+    return Math.max(
+        min,
+        Math.min(
+            max,
+            value
+        )
+    );
+}
+
+function randomRange(
+    min,
+    max
+) {
+    return min +
+        Math.random() *
+        (max - min);
+}
+
+function randomDeterministic(
+    index,
+    max
+) {
+    const x =
+        Math.sin(
+            index * 12.9898
+        ) *
+        43758.5453;
+
+    const fract =
+        x -
+        Math.floor(x);
+
+    return fract * max;
+}
+
+/* =========================================================
+   GAME LOOP
+========================================================= */
+
+function gameLoop(now) {
+
+    let dt =
+        (now - lastFrame) /
+        1000;
+
+    lastFrame =
+        now;
+
+    dt =
+        clamp(
+            dt,
+            0,
+            0.05
+        );
+
+    if (
+        missionState === "active"
+    ) {
+
+        updateTimer();
+
+        if (
+            missionState === "active"
+        ) {
+            updatePlayer(dt);
+            updateEarthquake(dt);
+            updateHazards(dt);
+            updateHazardWarning(dt);
+            updateStability(dt);
+            updateCrackedFloor();
+            updateSurvivors();
+            updateRescue(dt);
+            updateExit();
+        }
+    }
+
+    updateParticles(dt);
+    updateScorePopups(dt);
+
+    updateHUD();
+
+    drawGame();
+
+    requestAnimationFrame(
+        gameLoop
+    );
+}
+
+/* =========================================================
+   HUD
+========================================================= */
+
+function updateHUD() {
+
+    ui.foundCount.textContent =
+        `${foundSurvivors} / 3`;
+
+    ui.rescuedCount.textContent =
+        `${rescuedSurvivors} / 3`;
+
+    ui.remainingCount.textContent =
+        `${3 - rescuedSurvivors}`;
+
+    if (
+        earthquakeSystem.active
+    ) {
+        ui.emergencyState.textContent =
+            "AFTERSHOCK ACTIVE";
+    } else if (
+        remainingTime <= 15
+    ) {
+        ui.emergencyState.textContent =
+            "CRITICAL TIME WINDOW";
+    } else {
+        ui.emergencyState.textContent =
+            "LOW INSTABILITY";
+    }
+
+    if (
+        rescueState.survivor &&
+        missionState === "active"
+    ) {
+        ui.interactionPrompt.classList.remove(
+            "hidden"
+        );
+
+        ui.interactionPrompt.querySelector(
+            "strong"
+        ).textContent =
+            `TO RESCUE ${rescueState.survivor.id}`;
+
+    } else {
+
+        ui.interactionPrompt.classList.add(
+            "hidden"
+        );
+    }
+}
+
+/* =========================================================
+   BUTTONS
+========================================================= */
+
+ui.startButton.addEventListener(
+    "click",
+    startMission
+);
+
+ui.restartButton.addEventListener(
+    "click",
+    startMission
+);
+
+/* =========================================================
+   INITIALIZATION
+========================================================= */
+
+resetSurvivors();
+resetHazards();
+resetEarthquake();
+
+setMissionStatus(
+    "READY"
+);
+
+setMissionStep(1);
+
+setObjective(
+    "ENTER THE BUILDING"
+);
+
+updateScoreUI();
+
+ui.timer.textContent =
+    "01:12";
+
+renderMessages();
+
+requestAnimationFrame(
+    gameLoop
+);

@@ -1923,3 +1923,365 @@
 </div>
 </body>
 </html>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QUAKE RESCUE — 72 SECONDS</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="script.js" defer></script>
+</head>
+
+<body>
+
+<div class="app">
+
+    <header class="topbar">
+        <div class="brand">
+            <div class="brand-main">QUAKE RESCUE</div>
+            <div class="brand-sub">72 SECONDS</div>
+        </div>
+
+        <div class="top-status">
+            <div class="level-box">
+                <span>LEVEL</span>
+                <strong>01</strong>
+            </div>
+
+            <div id="missionStatus" class="mission-status ready">
+                <span class="status-dot"></span>
+                READY
+            </div>
+
+            <div id="timerBox" class="timer-box">
+                <span class="timer-label">TIME</span>
+                <strong id="timer">01:12</strong>
+            </div>
+
+            <div class="score-box">
+                <span>SCORE</span>
+                <strong id="score">000000</strong>
+            </div>
+        </div>
+    </header>
+
+    <main class="main-layout">
+
+        <aside class="side-panel left-panel">
+
+            <section class="panel">
+                <div class="panel-title">PLAYER STATUS</div>
+
+                <div class="officer-card">
+                    <div class="officer-icon">R</div>
+                    <div>
+                        <strong>RESCUE OFFICER</strong>
+                        <span>FIELD RESPONSE UNIT</span>
+                    </div>
+                </div>
+
+                <div class="meter-group">
+                    <div class="meter-header">
+                        <span>STABILITY</span>
+                        <strong id="stabilityText">100%</strong>
+                    </div>
+
+                    <div class="meter">
+                        <div id="stabilityFill" class="meter-fill stability"></div>
+                    </div>
+                </div>
+
+                <div class="player-state" id="playerState">
+                    STABLE
+                </div>
+            </section>
+
+            <section class="panel">
+                <div class="panel-title">SURVIVORS</div>
+
+                <div class="survivor-stat">
+                    <span>DETECTED</span>
+                    <strong id="foundCount">0 / 3</strong>
+                </div>
+
+                <div class="survivor-stat">
+                    <span>RESCUED</span>
+                    <strong id="rescuedCount">0 / 3</strong>
+                </div>
+
+                <div class="survivor-stat remaining">
+                    <span>REMAINING</span>
+                    <strong id="remainingCount">3</strong>
+                </div>
+            </section>
+
+            <section class="panel">
+                <div class="panel-title">CONTROLS</div>
+
+                <div class="controls">
+                    <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> MOVE</div>
+                    <div><kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd> MOVE</div>
+                    <div><kbd>E</kbd> RESCUE</div>
+                </div>
+            </section>
+
+        </aside>
+
+        <section class="game-section">
+
+            <div class="canvas-frame">
+
+                <canvas id="gameCanvas" width="1200" height="700"></canvas>
+
+                <div id="hazardWarning" class="hazard-warning hidden">
+                    <div class="warning-icon">!</div>
+                    <div>
+                        <strong>WARNING</strong>
+                        <span id="hazardWarningText">
+                            STRUCTURAL MOVEMENT DETECTED
+                        </span>
+                    </div>
+                </div>
+
+                <div id="interactionPrompt" class="interaction-prompt hidden">
+                    <span>HOLD</span>
+                    <kbd>E</kbd>
+                    <strong>TO RESCUE</strong>
+
+                    <div class="rescue-progress">
+                        <div id="rescueProgressFill"></div>
+                    </div>
+                </div>
+
+                <div id="damageFlash" class="damage-flash"></div>
+
+                <div id="missionOverlay" class="mission-overlay">
+                    <div class="mission-card">
+
+                        <div class="mission-brand">QUAKE RESPONSE UNIT</div>
+
+                        <h1>QUAKE RESCUE</h1>
+                        <h2>THE FIRST RESPONSE</h2>
+
+                        <div class="briefing">
+                            <div class="briefing-title">MISSION BRIEFING</div>
+                            <p>
+                                A damaged building has reported trapped civilians.
+                                Enter the structure, locate all three survivors,
+                                stabilize the situation and reach the emergency exit.
+                            </p>
+
+                            <div class="objective">
+                                <span>PRIMARY OBJECTIVE</span>
+                                <strong>RESCUE ALL 3 SURVIVORS + EVACUATE</strong>
+                            </div>
+
+                            <div class="briefing-time">
+                                <span>MISSION WINDOW</span>
+                                <strong>72 SECONDS</strong>
+                            </div>
+                        </div>
+
+                        <button id="startButton" class="primary-button">
+                            START MISSION
+                        </button>
+
+                        <div class="ready-note">
+                            Emergency response systems online
+                        </div>
+
+                    </div>
+                </div>
+
+                <div id="resultOverlay" class="mission-overlay hidden">
+
+                    <div class="result-card">
+
+                        <div id="resultBadge" class="result-badge">MISSION COMPLETE</div>
+
+                        <div class="result-title">THE FIRST RESPONSE</div>
+
+                        <div id="grade" class="grade">S</div>
+
+                        <div class="result-grid">
+
+                            <div class="result-stat">
+                                <span>SURVIVORS</span>
+                                <strong id="resultSurvivors">3 / 3</strong>
+                            </div>
+
+                            <div class="result-stat">
+                                <span>SCORE</span>
+                                <strong id="resultScore">000000</strong>
+                            </div>
+
+                            <div class="result-stat">
+                                <span>TIME LEFT</span>
+                                <strong id="resultTime">00:00</strong>
+                            </div>
+
+                            <div class="result-stat">
+                                <span>EFFICIENCY</span>
+                                <strong id="resultEfficiency">100%</strong>
+                            </div>
+
+                        </div>
+
+                        <div class="grade-info" id="gradeInfo">
+                            Outstanding emergency response.
+                        </div>
+
+                        <div class="result-buttons">
+                            <button id="restartButton" class="primary-button">
+                                REPLAY LEVEL
+                            </button>
+                        </div>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+            <div class="bottom-interface">
+
+                <div class="objective-bar">
+                    <div class="objective-icon">!</div>
+
+                    <div class="objective-content">
+                        <span>CURRENT OBJECTIVE</span>
+                        <strong id="objectiveText">
+                            ENTER THE BUILDING
+                        </strong>
+                    </div>
+
+                    <div class="progress-mini">
+                        <div id="missionProgress"></div>
+                    </div>
+                </div>
+
+                <div class="comms-panel">
+
+                    <div class="comms-title">
+                        <span class="comms-dot"></span>
+                        EMERGENCY COMMS
+                    </div>
+
+                    <div id="commsLog" class="comms-log">
+                        <div class="comm-line">
+                            <span>00:00</span>
+                            <strong>BUILDING INSTABILITY: LOW</strong>
+                        </div>
+
+                        <div class="comm-line">
+                            <span>00:00</span>
+                            <strong>SEARCH AREA A</strong>
+                        </div>
+                    </div>
+
+                </div>
+
+            </div>
+
+        </section>
+
+        <aside class="side-panel right-panel">
+
+            <section class="panel">
+                <div class="panel-title">MISSION</div>
+
+                <div class="mission-step active" id="step1">
+                    <span>01</span>
+                    <div>
+                        <strong>ENTER</strong>
+                        <small>Building entry</small>
+                    </div>
+                </div>
+
+                <div class="mission-step" id="step2">
+                    <span>02</span>
+                    <div>
+                        <strong>SEARCH</strong>
+                        <small>Locate survivors</small>
+                    </div>
+                </div>
+
+                <div class="mission-step" id="step3">
+                    <span>03</span>
+                    <div>
+                        <strong>RESCUE</strong>
+                        <small>Secure civilians</small>
+                    </div>
+                </div>
+
+                <div class="mission-step" id="step4">
+                    <span>04</span>
+                    <div>
+                        <strong>EVACUATE</strong>
+                        <small>Reach emergency exit</small>
+                    </div>
+                </div>
+            </section>
+
+            <section class="panel">
+                <div class="panel-title">FIELD COMMS</div>
+
+                <div class="comms-status">
+                    <div class="signal-bars">
+                        <i></i>
+                        <i></i>
+                        <i></i>
+                        <i></i>
+                    </div>
+
+                    <div>
+                        <strong>RESPONSE LINK</strong>
+                        <span>CONNECTED</span>
+                    </div>
+                </div>
+
+                <div class="emergency-line">
+                    <span class="pulse"></span>
+                    <span id="emergencyState">LOW INSTABILITY</span>
+                </div>
+            </section>
+
+            <section class="panel hazard-panel">
+
+                <div class="panel-title">STRUCTURAL HAZARDS</div>
+
+                <div class="hazard-row">
+                    <span class="hazard-indicator falling"></span>
+                    <div>
+                        <strong>FALLING DEBRIS</strong>
+                        <small>AVOID IMPACT</small>
+                    </div>
+                </div>
+
+                <div class="hazard-row">
+                    <span class="hazard-indicator unstable"></span>
+                    <div>
+                        <strong>UNSTABLE FURNITURE</strong>
+                        <small>KEEP DISTANCE</small>
+                    </div>
+                </div>
+
+                <div class="hazard-row">
+                    <span class="hazard-indicator crack"></span>
+                    <div>
+                        <strong>CRACKED FLOOR</strong>
+                        <small>REDUCED STABILITY</small>
+                    </div>
+                </div>
+
+            </section>
+
+        </aside>
+
+    </main>
+
+</div>
+
+</body>
+</html>
