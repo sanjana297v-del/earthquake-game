@@ -2285,3 +2285,260 @@
 
 </body>
 </html>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QUAKE RESCUE — Critical Zone</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+
+<body>
+  <div id="app">
+
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark">QR</div>
+        <div>
+          <h1>QUAKE RESCUE</h1>
+          <span>72 SECONDS • EMERGENCY RESPONSE SYSTEM</span>
+        </div>
+      </div>
+
+      <div class="mission-status">
+        <span class="status-dot"></span>
+        <span id="missionStatus">READY</span>
+      </div>
+    </header>
+
+    <main class="game-layout">
+
+      <aside class="left-panel panel">
+        <div class="panel-title">FIELD OFFICER</div>
+
+        <div class="officer-card">
+          <div class="officer-icon">◉</div>
+          <div>
+            <strong>RESCUE OFFICER</strong>
+            <span>ACTIVE RESPONSE UNIT</span>
+          </div>
+        </div>
+
+        <div class="meter-label">
+          <span>STABILITY</span>
+          <span id="stabilityText">100%</span>
+        </div>
+
+        <div class="meter stability">
+          <div id="stabilityBar"></div>
+        </div>
+
+        <div class="stats">
+          <div>
+            <span>LEVEL</span>
+            <strong id="levelDisplay">01</strong>
+          </div>
+          <div>
+            <span>SCORE</span>
+            <strong id="scoreDisplay">0000</strong>
+          </div>
+        </div>
+
+        <div class="survivor-stats">
+          <div>
+            <span>FOUND</span>
+            <strong id="foundDisplay">0</strong>
+          </div>
+          <div>
+            <span>RESCUED</span>
+            <strong id="rescuedDisplay">0/3</strong>
+          </div>
+        </div>
+
+        <div class="controls">
+          <div class="panel-title small">CONTROLS</div>
+          <p><b>W A S D</b> / <b>ARROWS</b> — MOVE</p>
+          <p><b>HOLD E</b> — RESCUE</p>
+          <p><b>ESC</b> — PAUSE</p>
+        </div>
+      </aside>
+
+      <section class="game-section">
+
+        <div class="canvas-wrap">
+          <canvas id="gameCanvas" width="1200" height="700"></canvas>
+
+          <div id="hazardWarning" class="hazard-warning hidden">
+            <div class="warning-symbol">!</div>
+            <div>
+              <strong>WARNING</strong>
+              <span id="hazardWarningText">STRUCTURAL MOVEMENT DETECTED</span>
+            </div>
+          </div>
+
+          <div id="rescuePrompt" class="rescue-prompt hidden">
+            <div>HOLD <b>E</b> TO RESCUE</div>
+            <div class="rescue-track">
+              <div id="rescueProgress"></div>
+            </div>
+          </div>
+
+          <div id="missionOverlay" class="mission-overlay">
+            <div class="overlay-card">
+              <div class="eyebrow">EMERGENCY RESPONSE SIMULATION</div>
+              <h2 id="overlayTitle">QUAKE RESCUE</h2>
+              <div class="overlay-subtitle" id="overlaySubtitle">72 SECONDS</div>
+
+              <p id="overlayDescription">
+                Enter the damaged building, locate all survivors,
+                rescue them, and reach the emergency exit.
+              </p>
+
+              <button id="startButton" class="primary-btn">
+                START MISSION
+              </button>
+            </div>
+          </div>
+
+          <div id="levelTransition" class="level-transition hidden">
+            <div class="transition-card">
+              <div class="transition-line"></div>
+              <div class="eyebrow">MISSION 01 COMPLETE</div>
+
+              <h2>NEW EMERGENCY ALERT</h2>
+
+              <div class="alert-copy">
+                <p>CRITICAL BUILDING COLLAPSE REPORTED</p>
+                <p>RESCUE TEAM REQUIRED</p>
+              </div>
+
+              <div class="next-level">
+                <span>LEVEL 2</span>
+                <strong>CRITICAL ZONE</strong>
+              </div>
+
+              <p class="transition-info">
+                Structural instability has increased.
+                Multiple rescue routes are available.
+              </p>
+
+              <button id="beginLevel2Button" class="primary-btn">
+                BEGIN LEVEL 2
+              </button>
+            </div>
+          </div>
+
+          <div id="completionOverlay" class="mission-overlay hidden">
+            <div class="overlay-card completion-card">
+              <div class="eyebrow">MISSION COMPLETE</div>
+              <h2>THE FIRST RESPONSE</h2>
+              <div class="success-mark">✓</div>
+
+              <div class="completion-grid">
+                <div>
+                  <span>SURVIVORS</span>
+                  <strong id="completeSurvivors">3/3</strong>
+                </div>
+                <div>
+                  <span>SCORE</span>
+                  <strong id="completeScore">0000</strong>
+                </div>
+                <div>
+                  <span>TIME LEFT</span>
+                  <strong id="completeTime">00:00</strong>
+                </div>
+                <div>
+                  <span>EFFICIENCY</span>
+                  <strong id="completeEfficiency">0%</strong>
+                </div>
+              </div>
+
+              <div class="grade">
+                <span>MISSION GRADE</span>
+                <strong id="completeGrade">S</strong>
+              </div>
+
+              <button id="continueButton" class="primary-btn">
+                CONTINUE TO LEVEL 2
+              </button>
+
+              <button id="replayButton" class="secondary-btn">
+                REPLAY LEVEL 1
+              </button>
+            </div>
+          </div>
+
+          <div id="pauseOverlay" class="pause-overlay hidden">
+            <div>
+              <div class="eyebrow">SYSTEM PAUSED</div>
+              <h2>MISSION ON HOLD</h2>
+              <p>Press ESC to resume.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="bottom-hud">
+
+          <div class="objective panel">
+            <div class="panel-title small">CURRENT OBJECTIVE</div>
+            <div id="objectiveText">
+              SEARCH THE BUILDING FOR SURVIVORS
+            </div>
+          </div>
+
+          <div class="timer panel">
+            <span>MISSION TIMER</span>
+            <strong id="timerDisplay">01:12</strong>
+          </div>
+
+          <div class="comms panel">
+            <div class="panel-title small">EMERGENCY COMMS</div>
+            <div id="commsLog"></div>
+          </div>
+
+        </div>
+      </section>
+
+      <aside class="right-panel panel">
+        <div class="panel-title">RESPONSE STATUS</div>
+
+        <div class="status-row">
+          <span>BUILDING</span>
+          <strong id="buildingStatus">LOW</strong>
+        </div>
+
+        <div class="status-row">
+          <span>SURVIVORS</span>
+          <strong id="survivorStatus">0 / 3</strong>
+        </div>
+
+        <div class="status-row">
+          <span>HAZARDS</span>
+          <strong id="hazardStatus">CONTROLLED</strong>
+        </div>
+
+        <div class="status-row">
+          <span>ROUTE</span>
+          <strong id="routeStatus">SEARCH</strong>
+        </div>
+
+        <div class="response-line"></div>
+
+        <div class="objective-mini">
+          <span>MISSION</span>
+          <strong id="missionName">THE FIRST RESPONSE</strong>
+        </div>
+
+        <div class="objective-mini level-two-name">
+          <span>ACTIVE ZONE</span>
+          <strong id="zoneName">LEVEL 1</strong>
+        </div>
+      </aside>
+
+    </main>
+  </div>
+
+  <script defer src="script.js"></script>
+</body>
+</html>
