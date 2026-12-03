@@ -83,3 +83,82 @@
     <script src="game.js"></script>
 </body>
 </html>
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Earthquake Response - G0979</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <main class="game-container">
+        <header class="game-header">
+            <div>
+                <h1>EARTHQUAKE RESPONSE</h1>
+                <p class="subtitle">Emergency Rescue Mission · G0979</p>
+            </div>
+        </header>
+
+        <section class="hud">
+            <div class="hud-item">
+                <span class="hud-label">LEVEL</span>
+                <span id="levelDisplay">Level 1</span>
+            </div>
+
+            <div class="hud-item">
+                <span class="hud-label">SURVIVORS</span>
+                <span id="survivorDisplay">Survivors: 0/3</span>
+            </div>
+
+            <div class="hud-item">
+                <span class="hud-label">SCORE</span>
+                <span id="scoreDisplay">Score: 0</span>
+            </div>
+
+            <div class="hud-item">
+                <span class="hud-label">STRUCTURAL RISK</span>
+                <span id="hazardDisplay">Structural Risk: 0%</span>
+            </div>
+        </section>
+
+        <section class="canvas-wrapper">
+            <canvas id="gameCanvas" width="900" height="550"></canvas>
+
+            <div id="overlay" class="overlay">
+                <div class="overlay-panel">
+                    <h2 id="overlayTitle">EARTHQUAKE RESPONSE</h2>
+                    <p id="overlayMessage">
+                        Locate survivors and rescue them.
+                    </p>
+                    <button id="startButton">Start Rescue</button>
+                </div>
+            </div>
+        </section>
+
+        <section class="game-controls">
+            <div class="control-group">
+                <strong>Movement</strong>
+                <span>W A S D / Arrow Keys</span>
+            </div>
+            <div class="control-group">
+                <strong>Search / Rescue</strong>
+                <span>E</span>
+            </div>
+            <div class="control-group">
+                <strong>Pause</strong>
+                <span>P</span>
+            </div>
+        </section>
+
+        <section class="button-controls">
+            <button id="pauseButton">Pause</button>
+            <button id="restartButton">Restart</button>
+        </section>
+    </main>
+
+    <script src="game.js"></script>
+</body>
+</html>
