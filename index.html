@@ -298,3 +298,368 @@
 
 </body>
 </html>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>QUAKE RESCUE — 72 SECONDS</title>
+
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+<div class="app-shell">
+
+    <!-- =========================================================
+         TOP COMMAND BAR
+    ========================================================== -->
+    <header class="topbar">
+
+        <div class="brand">
+            <div class="brand-mark">
+                <span></span>
+                <span></span>
+                <span></span>
+            </div>
+
+            <div class="brand-text">
+                <h1>QUAKE RESCUE</h1>
+                <p>72 SECONDS</p>
+            </div>
+        </div>
+
+        <div class="status-area">
+
+            <div class="status-indicator">
+                <span class="pulse-dot"></span>
+                <span>EMERGENCY RESPONSE ACTIVE</span>
+            </div>
+
+            <div class="level-badge">
+                LEVEL <strong id="levelDisplay">01</strong>
+            </div>
+
+        </div>
+
+    </header>
+
+
+    <!-- =========================================================
+         MAIN GAME LAYOUT
+    ========================================================== -->
+    <main class="game-layout">
+
+        <!-- LEFT HUD -->
+        <aside class="left-panel">
+
+            <section class="hud-card objective-card">
+
+                <div class="card-header">
+                    <span class="warning-icon">!</span>
+                    <span>MISSION OBJECTIVE</span>
+                </div>
+
+                <h2>LOCATE SURVIVORS</h2>
+
+                <p>
+                    Enter the unstable structure and locate survivors
+                    before the rescue window expires.
+                </p>
+
+                <div class="mission-status">
+                    <span class="status-label">MISSION STATUS</span>
+                    <span id="missionStatus" class="status-value">STANDBY</span>
+                </div>
+
+            </section>
+
+
+            <section class="hud-card score-card">
+
+                <div class="stat-row">
+                    <span>RESCUE SCORE</span>
+                    <strong id="scoreDisplay">0000</strong>
+                </div>
+
+                <div class="stat-row">
+                    <span>SURVIVORS</span>
+
+                    <div class="survivor-value">
+                        <strong id="survivorDisplay">0</strong>
+                        <span>/ 3</span>
+                    </div>
+                </div>
+
+            </section>
+
+
+            <!-- =================================================
+                 PHASE 2 CONTROL GUIDE
+            ================================================== -->
+            <section class="hud-card instructions-card">
+
+                <div class="card-header">
+                    <span class="info-icon">i</span>
+                    <span>FIELD CONTROLS</span>
+                </div>
+
+                <div class="instruction">
+                    <span class="key">W</span>
+                    <span>Move Up</span>
+                </div>
+
+                <div class="instruction">
+                    <span class="key">A</span>
+                    <span>Move Left</span>
+                </div>
+
+                <div class="instruction">
+                    <span class="key">S</span>
+                    <span>Move Down</span>
+                </div>
+
+                <div class="instruction">
+                    <span class="key">D</span>
+                    <span>Move Right</span>
+                </div>
+
+                <div class="instruction">
+                    <span class="key">↑</span>
+                    <span>Move Up</span>
+                </div>
+
+                <div class="instruction">
+                    <span class="key">←</span>
+                    <span>Move Left</span>
+                </div>
+
+                <div class="instruction">
+                    <span class="key">↓</span>
+                    <span>Move Down</span>
+                </div>
+
+                <div class="instruction">
+                    <span class="key">→</span>
+                    <span>Move Right</span>
+                </div>
+
+                <div class="instruction">
+                    <span class="key wide">SPACE</span>
+                    <span>Interact</span>
+                </div>
+
+                <div class="speed-readout">
+                    SPEED
+                    <strong id="speedDisplay">185</strong>
+                    <span>PX/S</span>
+                </div>
+
+            </section>
+
+        </aside>
+
+
+        <!-- =========================================================
+             CENTER CANVAS
+        ========================================================== -->
+        <section class="canvas-section">
+
+            <div class="canvas-frame">
+
+                <div class="canvas-top-label">
+                    <span>STRUCTURAL ZONE A-01</span>
+                    <span id="hazardLevel">HAZARD: MEDIUM</span>
+                </div>
+
+                <canvas id="gameCanvas" width="960" height="600">
+                    Your browser does not support HTML5 Canvas.
+                </canvas>
+
+
+                <!-- TITLE SCREEN -->
+                <div id="titleOverlay" class="title-overlay">
+
+                    <div class="overlay-grid"></div>
+
+                    <div class="title-content">
+
+                        <div class="warning-symbol">
+                            <span>!</span>
+                        </div>
+
+                        <p class="eyebrow">
+                            EMERGENCY RESPONSE UNIT
+                        </p>
+
+                        <h2>
+                            QUAKE<br>
+                            <span>RESCUE</span>
+                        </h2>
+
+                        <div class="title-line"></div>
+
+                        <p class="mission-tagline">
+                            72 SECONDS TO FIND THEM
+                        </p>
+
+                        <button id="startButton" class="primary-button">
+                            <span class="button-icon">▶</span>
+                            START MISSION
+                        </button>
+
+                        <p class="overlay-note">
+                            INITIALIZING RESCUE ZONE...
+                        </p>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+
+            <!-- CANVAS FOOTER -->
+            <div class="canvas-footer">
+
+                <div>
+                    <span class="footer-label">ZONE</span>
+                    <strong>A-01</strong>
+                </div>
+
+                <div>
+                    <span class="footer-label">STRUCTURAL</span>
+                    <strong id="structuralStatus">UNSTABLE</strong>
+                </div>
+
+                <div>
+                    <span class="footer-label">SIGNAL</span>
+                    <strong class="signal-good">● ONLINE</strong>
+                </div>
+
+            </div>
+
+        </section>
+
+
+        <!-- =========================================================
+             RIGHT HUD
+        ========================================================== -->
+        <aside class="right-panel">
+
+            <section class="timer-card">
+
+                <div class="timer-label">
+                    <span>TIME REMAINING</span>
+                </div>
+
+                <div id="timerDisplay" class="timer-display">
+                    72
+                </div>
+
+                <div class="seconds-label">
+                    SECONDS
+                </div>
+
+                <div class="timer-bar">
+                    <div id="timerProgress"></div>
+                </div>
+
+                <div id="timerStatus" class="timer-status">
+                    RESCUE WINDOW OPEN
+                </div>
+
+            </section>
+
+
+            <section class="hud-card emergency-card">
+
+                <div class="card-header">
+                    <span class="warning-icon">!</span>
+                    <span>EMERGENCY FEED</span>
+                </div>
+
+                <div class="feed" id="emergencyFeed">
+
+                    <div class="feed-item">
+                        <span class="feed-time">00:00</span>
+                        <span>Response unit standing by.</span>
+                    </div>
+
+                    <div class="feed-item">
+                        <span class="feed-time">--:--</span>
+                        <span>Awaiting mission start.</span>
+                    </div>
+
+                </div>
+
+            </section>
+
+
+            <section class="hud-card player-status-card">
+
+                <div class="card-header">
+                    <span class="info-icon">+</span>
+                    <span>RESPONDER STATUS</span>
+                </div>
+
+                <div class="responder-status">
+                    <span>STATUS</span>
+                    <strong id="playerStatus">READY</strong>
+                </div>
+
+                <div class="responder-status">
+                    <span>FACING</span>
+                    <strong id="facingDisplay">DOWN</strong>
+                </div>
+
+                <div class="responder-status">
+                    <span>POSITION</span>
+                    <strong id="positionDisplay">130 / 470</strong>
+                </div>
+
+            </section>
+
+
+            <section class="hud-card restart-card">
+
+                <button id="restartButton" class="secondary-button">
+                    ↻ RESTART MISSION
+                </button>
+
+            </section>
+
+        </aside>
+
+    </main>
+
+
+    <!-- =========================================================
+         BOTTOM STATUS BAR
+    ========================================================== -->
+    <footer class="bottom-bar">
+
+        <div>
+            <span class="system-dot"></span>
+            SYSTEMS NOMINAL
+        </div>
+
+        <div>
+            RESCUE COMMAND // BUILDING A-01
+        </div>
+
+        <div>
+            PHASE 02 // OFFICER DEPLOYMENT
+        </div>
+
+    </footer>
+
+</div>
+
+
+<script src="script.js"></script>
+
+</body>
+</html>
