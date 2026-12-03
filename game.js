@@ -4724,3 +4724,2494 @@ function escapeHtml(
 ================================================================ */
 
 Game.init();
+"use strict";
+
+/* =========================================================
+   QUAKE RESCUE — PHASE 4
+   72 SECONDS
+   Canvas + Vanilla JavaScript
+   ========================================================= */
+
+/* =========================================================
+   CANVAS SETUP
+   ========================================================= */
+
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+
+const WORLD = {
+    width: 1100,
+    height: 680
+};
+
+const PLAYER_SPEED = 185;
+const PLAYER_RADIUS = 15;
+
+const keys = {};
+
+let gameState = "title";
+let lastTime = 0;
+
+let gameTime = 72;
+let score = 0;
+let survivorsFound = 0;
+
+let dustParticles = [];
+let emergencyLights = [];
+let debrisParticles = [];
+
+
+/* =========================================================
+   UTILITY
+   ========================================================= */
+
+function clamp(value, min, max) {
+    return Math.max(min, Math.min(max, value));
+}
+
+function distance(x1, y1, x2, y2) {
+    return Math.hypot(x2 - x1, y2 - y1);
+}
+
+function rectsOverlap(a, b) {
+    return (
+        a.x < b.x + b.width &&
+        a.x + a.width > b.x &&
+        a.y < b.y + b.height &&
+        a.y + a.height > b.y
+    );
+}
+
+function circleRectOverlap(circle, rect) {
+    const closestX = clamp(
+        circle.x,
+        rect.x,
+        rect.x + rect.width
+    );
+
+    const closestY = clamp(
+        circle.y,
+        rect.y,
+        rect.y + rect.height
+    );
+
+    const dx = circle.x - closestX;
+    const dy = circle.y - closestY;
+
+    return (dx * dx + dy * dy) < circle.radius * circle.radius;
+}
+
+
+/* =========================================================
+   REUSABLE OBSTACLE SYSTEM
+   ========================================================= */
+
+class Obstacle {
+    constructor(
+        x,
+        y,
+        width,
+        height,
+        type = "wall",
+        options = {}
+    ) {
+        this.x = x;
+        this.y = y;
+        this.width = width;
+        this.height = height;
+        this.type = type;
+
+        this.solid = options.solid !== false;
+        this.label = options.label || "";
+        this.blocked = options.blocked !== false;
+        this.rotation = options.rotation || 0;
+    }
+
+    get rect() {
+        return {
+            x: this.x,
+            y: this.y,
+            width: this.width,
+            height: this.height
+        };
+    }
+
+    containsPoint(x, y) {
+        return (
+            x >= this.x &&
+            x <= this.x + this.width &&
+            y >= this.y &&
+            y <= this.y + this.height
+        );
+    }
+
+    intersectsRect(rect) {
+        return rectsOverlap(this.rect, rect);
+    }
+
+    intersectsCircle(circle) {
+        return circleRectOverlap(circle, this.rect);
+    }
+
+    draw(ctx) {
+        switch (this.type) {
+            case "wall":
+                drawWall(this);
+                break;
+
+            case "debris":
+                drawDebris(this);
+                break;
+
+            case "furniture":
+                drawFurniture(this);
+                break;
+
+            case "blockedDoor":
+                drawBlockedDoor(this);
+                break;
+
+            case "door":
+                drawDoor(this);
+                break;
+
+            default:
+                drawWall(this);
+        }
+    }
+}
+
+const obstacles = [];
+
+
+/* =========================================================
+   BUILDING MAP
+   ========================================================= */
+
+function addObstacle(
+    x,
+    y,
+    width,
+    height,
+    type = "wall",
+    options = {}
+) {
+    const obstacle = new Obstacle(
+        x,
+        y,
+        width,
+        height,
+        type,
+        options
+    );
+
+    obstacles.push(obstacle);
+    return obstacle;
+}
+
+function buildMap() {
+    obstacles.length = 0;
+
+    /*
+     * BUILDING OUTER WALL
+     */
+
+    addObstacle(40, 45, 1020, 20, "wall");
+    addObstacle(40, 615, 1020, 20, "wall");
+    addObstacle(40, 45, 20, 590, "wall");
+    addObstacle(1040, 45, 20, 590, "wall");
+
+
+    /*
+     * ENTRANCE
+     */
+
+    addObstacle(40, 185, 20, 100, "wall");
+
+    /*
+     * HALLWAY / ROOM A
+     */
+
+    addObstacle(330, 65, 20, 170, "wall");
+    addObstacle(330, 300, 20, 160, "wall");
+
+    /*
+     * ROOM A BOTTOM
+     */
+
+    addObstacle(60, 300, 170, 20, "wall");
+
+    /*
+     * ROOM B
+     */
+
+    addObstacle(350, 65, 330, 20, "wall");
+    addObstacle(680, 65, 20, 190, "wall");
+
+    addObstacle(680, 320, 20, 140, "wall");
+
+    /*
+     * ROOM C
+     */
+
+    addObstacle(700, 320, 340, 20, "wall");
+
+    /*
+     * STORAGE
+     */
+
+    addObstacle(820, 65, 20, 170, "wall");
+    addObstacle(820, 255, 220, 20, "wall");
+
+    /*
+     * INTERNAL HALLWAY DIVISIONS
+     */
+
+    addObstacle(350, 460, 250, 20, "wall");
+    addObstacle(700, 460, 340, 20, "wall");
+
+    /*
+     * STORAGE ACCESS WALL
+     */
+
+    addObstacle(820, 275, 20, 45, "wall");
+
+
+    /*
+     * DOORS
+     */
+
+    addObstacle(330, 235, 20, 65, "door", {
+        label: "ROOM A DOOR"
+    });
+
+    addObstacle(680, 255, 20, 65, "door", {
+        label: "ROOM B DOOR"
+    });
+
+    /*
+     * BLOCKED DOOR
+     */
+
+    addObstacle(820, 235, 20, 40, "blockedDoor", {
+        label: "BLOCKED STORAGE DOOR"
+    });
+
+    /*
+     * EMERGENCY EXIT
+     */
+
+    addObstacle(1000, 540, 40, 75, "door", {
+        label: "EMERGENCY EXIT"
+    });
+
+
+    /*
+     * LARGE DEBRIS
+     */
+
+    addObstacle(250, 140, 48, 37, "debris");
+    addObstacle(390, 145, 55, 32, "debris");
+    addObstacle(530, 105, 47, 35, "debris");
+
+    addObstacle(455, 360, 62, 38, "debris");
+    addObstacle(750, 385, 55, 43, "debris");
+
+    addObstacle(870, 510, 67, 42, "debris");
+
+    /*
+     * FURNITURE
+     */
+
+    addObstacle(115, 350, 65, 32, "furniture");
+    addObstacle(205, 370, 48, 48, "furniture");
+
+    addObstacle(405, 205, 58, 30, "furniture");
+    addObstacle(510, 210, 45, 55, "furniture");
+
+    addObstacle(735, 115, 55, 31, "furniture");
+    addObstacle(875, 105, 58, 35, "furniture");
+
+    addObstacle(720, 510, 64, 35, "furniture");
+    addObstacle(805, 505, 48, 52, "furniture");
+
+
+    /*
+     * SMALL DEBRIS
+     */
+
+    addObstacle(285, 405, 28, 24, "debris");
+    addObstacle(580, 505, 31, 26, "debris");
+    addObstacle(945, 365, 36, 25, "debris");
+}
+
+
+/* =========================================================
+   PLAYER
+   ========================================================= */
+
+const player = {
+    x: 120,
+    y: 230,
+
+    width: 28,
+    height: 34,
+
+    speed: PLAYER_SPEED,
+
+    vx: 0,
+    vy: 0,
+
+    facing: "down",
+
+    moving: false,
+    walkTime: 0,
+
+    interactionRadius: 55
+};
+
+function playerRectAt(x, y) {
+    return {
+        x: x - player.width / 2,
+        y: y - player.height / 2,
+        width: player.width,
+        height: player.height
+    };
+}
+
+
+/* =========================================================
+   COLLISION DETECTION
+   ========================================================= */
+
+/*
+ * Returns all solid obstacles overlapping the supplied
+ * player rectangle.
+ */
+
+function getCollidingObstacles(rect) {
+    return obstacles.filter(
+        obstacle =>
+            obstacle.solid &&
+            obstacle.blocked &&
+            obstacle.intersectsRect(rect)
+    );
+}
+
+
+/*
+ * Circle-based collision query.
+ */
+
+function getCircleCollisions(circle) {
+    return obstacles.filter(
+        obstacle =>
+            obstacle.solid &&
+            obstacle.blocked &&
+            obstacle.intersectsCircle(circle)
+    );
+}
+
+
+/*
+ * Predict whether player would collide at a position.
+ */
+
+function playerWouldCollide(x, y) {
+    const rect = playerRectAt(x, y);
+
+    return getCollidingObstacles(rect).length > 0;
+}
+
+
+/*
+ * Resolve horizontal movement independently.
+ */
+
+function resolveHorizontalMovement(dx) {
+    if (dx === 0) {
+        return;
+    }
+
+    const proposedX = player.x + dx;
+
+    let testRect = playerRectAt(
+        proposedX,
+        player.y
+    );
+
+    const collisions = getCollidingObstacles(testRect);
+
+    if (collisions.length === 0) {
+        player.x = proposedX;
+        return;
+    }
+
+    if (dx > 0) {
+        let nearest = Infinity;
+
+        collisions.forEach(obstacle => {
+            const stopX =
+                obstacle.x -
+                player.width / 2;
+
+            if (stopX < nearest) {
+                nearest = stopX;
+            }
+        });
+
+        player.x = Math.min(
+            proposedX,
+            nearest
+        );
+    } else {
+        let nearest = -Infinity;
+
+        collisions.forEach(obstacle => {
+            const stopX =
+                obstacle.x +
+                obstacle.width +
+                player.width / 2;
+
+            if (stopX > nearest) {
+                nearest = stopX;
+            }
+        });
+
+        player.x = Math.max(
+            proposedX,
+            nearest
+        );
+    }
+}
+
+
+/*
+ * Resolve vertical movement independently.
+ */
+
+function resolveVerticalMovement(dy) {
+    if (dy === 0) {
+        return;
+    }
+
+    const proposedY = player.y + dy;
+
+    let testRect = playerRectAt(
+        player.x,
+        proposedY
+    );
+
+    const collisions = getCollidingObstacles(testRect);
+
+    if (collisions.length === 0) {
+        player.y = proposedY;
+        return;
+    }
+
+    if (dy > 0) {
+        let nearest = Infinity;
+
+        collisions.forEach(obstacle => {
+            const stopY =
+                obstacle.y -
+                player.height / 2;
+
+            if (stopY < nearest) {
+                nearest = stopY;
+            }
+        });
+
+        player.y = Math.min(
+            proposedY,
+            nearest
+        );
+    } else {
+        let nearest = -Infinity;
+
+        collisions.forEach(obstacle => {
+            const stopY =
+                obstacle.y +
+                obstacle.height +
+                player.height / 2;
+
+            if (stopY > nearest) {
+                nearest = stopY;
+            }
+        });
+
+        player.y = Math.max(
+            proposedY,
+            nearest
+        );
+    }
+}
+
+
+/*
+ * Safety correction.
+ *
+ * If an obstacle ever appears on top of the player
+ * because the world changes dynamically in a future phase,
+ * this function pushes the player back outside it.
+ */
+
+function resolveEmbeddedPlayer() {
+    const rect = playerRectAt(
+        player.x,
+        player.y
+    );
+
+    const collisions =
+        getCollidingObstacles(rect);
+
+    collisions.forEach(obstacle => {
+
+        const playerCenterX = player.x;
+        const playerCenterY = player.y;
+
+        const obstacleCenterX =
+            obstacle.x +
+            obstacle.width / 2;
+
+        const obstacleCenterY =
+            obstacle.y +
+            obstacle.height / 2;
+
+        const pushLeft =
+            Math.abs(
+                playerCenterX -
+                obstacle.x
+            );
+
+        const pushRight =
+            Math.abs(
+                obstacle.x +
+                obstacle.width -
+                playerCenterX
+            );
+
+        const pushTop =
+            Math.abs(
+                playerCenterY -
+                obstacle.y
+            );
+
+        const pushBottom =
+            Math.abs(
+                obstacle.y +
+                obstacle.height -
+                playerCenterY
+            );
+
+        const smallest =
+            Math.min(
+                pushLeft,
+                pushRight,
+                pushTop,
+                pushBottom
+            );
+
+        if (smallest === pushLeft) {
+            player.x =
+                obstacle.x -
+                player.width / 2 -
+                0.5;
+        } else if (smallest === pushRight) {
+            player.x =
+                obstacle.x +
+                obstacle.width +
+                player.width / 2 +
+                0.5;
+        } else if (smallest === pushTop) {
+            player.y =
+                obstacle.y -
+                player.height / 2 -
+                0.5;
+        } else {
+            player.y =
+                obstacle.y +
+                obstacle.height +
+                player.height / 2 +
+                0.5;
+        }
+    });
+}
+
+
+/*
+ * Main reusable collision movement function.
+ *
+ * X and Y are resolved independently.
+ * This allows the player to slide naturally along walls
+ * rather than becoming completely stuck.
+ */
+
+function movePlayerWithCollision(dx, dy) {
+    resolveHorizontalMovement(dx);
+    resolveVerticalMovement(dy);
+
+    resolveEmbeddedPlayer();
+
+    /*
+     * Keep player inside the world.
+     */
+
+    player.x = clamp(
+        player.x,
+        player.width / 2 + 60,
+        WORLD.width -
+            player.width / 2 -
+            60
+    );
+
+    player.y = clamp(
+        player.y,
+        player.height / 2 + 65,
+        WORLD.height -
+            player.height / 2 -
+            65
+    );
+}
+
+
+/* =========================================================
+   INPUT
+   ========================================================= */
+
+window.addEventListener("keydown", event => {
+
+    const key =
+        event.key.toLowerCase();
+
+    keys[key] = true;
+
+    if (
+        [
+            "arrowup",
+            "arrowdown",
+            "arrowleft",
+            "arrowright",
+            " "
+        ].includes(key)
+    ) {
+        event.preventDefault();
+    }
+});
+
+window.addEventListener("keyup", event => {
+    keys[event.key.toLowerCase()] = false;
+});
+
+
+/* =========================================================
+   PLAYER UPDATE
+   ========================================================= */
+
+function updatePlayer(dt) {
+
+    let horizontal = 0;
+    let vertical = 0;
+
+    if (
+        keys["w"] ||
+        keys["arrowup"]
+    ) {
+        vertical -= 1;
+    }
+
+    if (
+        keys["s"] ||
+        keys["arrowdown"]
+    ) {
+        vertical += 1;
+    }
+
+    if (
+        keys["a"] ||
+        keys["arrowleft"]
+    ) {
+        horizontal -= 1;
+    }
+
+    if (
+        keys["d"] ||
+        keys["arrowright"]
+    ) {
+        horizontal += 1;
+    }
+
+    const length =
+        Math.hypot(
+            horizontal,
+            vertical
+        );
+
+    if (length > 0) {
+
+        horizontal /= length;
+        vertical /= length;
+
+        player.vx =
+            horizontal *
+            player.speed;
+
+        player.vy =
+            vertical *
+            player.speed;
+
+        player.moving = true;
+
+        if (Math.abs(horizontal) >
+            Math.abs(vertical)) {
+
+            player.facing =
+                horizontal > 0
+                    ? "right"
+                    : "left";
+
+        } else {
+
+            player.facing =
+                vertical > 0
+                    ? "down"
+                    : "up";
+        }
+
+        player.walkTime +=
+            dt * 9;
+
+        movePlayerWithCollision(
+            player.vx * dt,
+            player.vy * dt
+        );
+
+    } else {
+
+        player.vx = 0;
+        player.vy = 0;
+        player.moving = false;
+    }
+}
+
+
+/* =========================================================
+   OBSTACLE PROXIMITY
+   ========================================================= */
+
+function getNearestObstacleDistance() {
+
+    let nearest = Infinity;
+
+    obstacles.forEach(obstacle => {
+
+        const closestX =
+            clamp(
+                player.x,
+                obstacle.x,
+                obstacle.x +
+                    obstacle.width
+            );
+
+        const closestY =
+            clamp(
+                player.y,
+                obstacle.y,
+                obstacle.y +
+                    obstacle.height
+            );
+
+        const d =
+            distance(
+                player.x,
+                player.y,
+                closestX,
+                closestY
+            );
+
+        if (d < nearest) {
+            nearest = d;
+        }
+    });
+
+    return nearest;
+}
+
+function updateProximitySensor() {
+
+    const nearest =
+        getNearestObstacleDistance();
+
+    const dangerDistance = 80;
+
+    const intensity =
+        clamp(
+            1 -
+                nearest /
+                dangerDistance,
+            0,
+            1
+        );
+
+    const percentage =
+        Math.round(
+            intensity * 100
+        );
+
+    const sensorFill =
+        document.getElementById(
+            "sensorFill"
+        );
+
+    const sensorValue =
+        document.getElementById(
+            "sensorValue"
+        );
+
+    sensorFill.style.width =
+        Math.max(
+            8,
+            percentage
+        ) + "%";
+
+    if (nearest < 20) {
+
+        sensorFill.style.background =
+            "#ff4d43";
+
+        sensorValue.textContent =
+            "CRITICAL";
+
+        sensorValue.style.color =
+            "#ff4d43";
+
+    } else if (nearest < 42) {
+
+        sensorFill.style.background =
+            "#ff9d3c";
+
+        sensorValue.textContent =
+            "CAUTION";
+
+        sensorValue.style.color =
+            "#ff9d3c";
+
+    } else {
+
+        sensorFill.style.background =
+            "#67e08b";
+
+        sensorValue.textContent =
+            "SAFE";
+
+        sensorValue.style.color =
+            "#67e08b";
+    }
+}
+
+
+/* =========================================================
+   PLAYER DRAWING
+   ========================================================= */
+
+function drawPlayer() {
+
+    const x = player.x;
+    const y = player.y;
+
+    /*
+     * Interaction radius
+     */
+
+    const gradient =
+        ctx.createRadialGradient(
+            x,
+            y,
+            4,
+            x,
+            y,
+            player.interactionRadius
+        );
+
+    gradient.addColorStop(
+        0,
+        "rgba(255, 170, 70, 0.13)"
+    );
+
+    gradient.addColorStop(
+        0.7,
+        "rgba(255, 145, 50, 0.035)"
+    );
+
+    gradient.addColorStop(
+        1,
+        "rgba(255, 145, 50, 0)"
+    );
+
+    ctx.fillStyle = gradient;
+
+    ctx.beginPath();
+    ctx.arc(
+        x,
+        y,
+        player.interactionRadius,
+        0,
+        Math.PI * 2
+    );
+    ctx.fill();
+
+
+    /*
+     * Shadow
+     */
+
+    ctx.save();
+
+    ctx.fillStyle =
+        "rgba(0,0,0,0.45)";
+
+    ctx.beginPath();
+
+    ctx.ellipse(
+        x,
+        y + 17,
+        15,
+        6,
+        0,
+        0,
+        Math.PI * 2
+    );
+
+    ctx.fill();
+
+    ctx.restore();
+
+
+    /*
+     * Walking animation
+     */
+
+    const bob =
+        player.moving
+            ? Math.sin(
+                player.walkTime
+            ) * 1.5
+            : 0;
+
+    const legOffset =
+        player.moving
+            ? Math.sin(
+                player.walkTime
+            ) * 2
+            : 0;
+
+
+    /*
+     * Legs / boots
+     */
+
+    ctx.save();
+
+    ctx.fillStyle =
+        "#20262a";
+
+    ctx.fillRect(
+        x - 8,
+        y + 7 + bob,
+        6,
+        12 + legOffset
+    );
+
+    ctx.fillRect(
+        x + 2,
+        y + 7 + bob,
+        6,
+        12 - legOffset
+    );
+
+    ctx.fillStyle =
+        "#111518";
+
+    ctx.fillRect(
+        x - 9,
+        y + 18 + bob,
+        8,
+        4
+    );
+
+    ctx.fillRect(
+        x + 1,
+        y + 18 + bob,
+        8,
+        4
+    );
+
+
+    /*
+     * Body
+     */
+
+    const bodyGradient =
+        ctx.createLinearGradient(
+            x - 12,
+            y - 4,
+            x + 12,
+            y + 12
+        );
+
+    bodyGradient.addColorStop(
+        0,
+        "#344047"
+    );
+
+    bodyGradient.addColorStop(
+        0.55,
+        "#232b30"
+    );
+
+    bodyGradient.addColorStop(
+        1,
+        "#151a1d"
+    );
+
+    ctx.fillStyle =
+        bodyGradient;
+
+    ctx.beginPath();
+
+    ctx.roundRect(
+        x - 11,
+        y - 6 + bob,
+        22,
+        18,
+        4
+    );
+
+    ctx.fill();
+
+
+    /*
+     * Emergency vest
+     */
+
+    ctx.strokeStyle =
+        "#ffb04f";
+
+    ctx.lineWidth = 2;
+
+    ctx.beginPath();
+
+    ctx.moveTo(
+        x - 8,
+        y - 2 + bob
+    );
+
+    ctx.lineTo(
+        x + 8,
+        y - 2 + bob
+    );
+
+    ctx.stroke();
+
+
+    /*
+     * Reflective vertical strips
+     */
+
+    ctx.strokeStyle =
+        "#f2d69b";
+
+    ctx.lineWidth = 1.5;
+
+    ctx.beginPath();
+
+    ctx.moveTo(
+        x - 5,
+        y - 5 + bob
+    );
+
+    ctx.lineTo(
+        x - 5,
+        y + 10 + bob
+    );
+
+    ctx.moveTo(
+        x + 5,
+        y - 5 + bob
+    );
+
+    ctx.lineTo(
+        x + 5,
+        y + 10 + bob
+    );
+
+    ctx.stroke();
+
+
+    /*
+     * Head
+     */
+
+    ctx.fillStyle =
+        "#b98262";
+
+    ctx.beginPath();
+
+    ctx.arc(
+        x,
+        y - 12 + bob,
+        7,
+        0,
+        Math.PI * 2
+    );
+
+    ctx.fill();
+
+
+    /*
+     * Helmet
+     */
+
+    ctx.fillStyle =
+        "#e39b32";
+
+    ctx.beginPath();
+
+    ctx.arc(
+        x,
+        y - 14 + bob,
+        8,
+        Math.PI,
+        Math.PI * 2
+    );
+
+    ctx.fill();
+
+    ctx.fillRect(
+        x - 8,
+        y - 14 + bob,
+        16,
+        3
+    );
+
+
+    /*
+     * Directional visor.
+     */
+
+    ctx.fillStyle =
+        "rgba(180, 225, 235, 0.85)";
+
+    if (player.facing === "left") {
+
+        ctx.fillRect(
+            x - 9,
+            y - 14 + bob,
+            4,
+            3
+        );
+
+    } else if (player.facing === "right") {
+
+        ctx.fillRect(
+            x + 5,
+            y - 14 + bob,
+            4,
+            3
+        );
+
+    } else if (player.facing === "up") {
+
+        ctx.fillRect(
+            x - 5,
+            y - 21 + bob,
+            10,
+            2
+        );
+
+    } else {
+
+        ctx.fillRect(
+            x - 5,
+            y - 8 + bob,
+            10,
+            2
+        );
+    }
+
+    ctx.restore();
+}
+
+
+/* =========================================================
+   ENVIRONMENT DRAWING
+   ========================================================= */
+
+function drawFloor() {
+
+    ctx.fillStyle =
+        "#151a1c";
+
+    ctx.fillRect(
+        0,
+        0,
+        WORLD.width,
+        WORLD.height
+    );
+
+    /*
+     * Interior floor.
+     */
+
+    ctx.fillStyle =
+        "#242a2c";
+
+    ctx.fillRect(
+        60,
+        65,
+        980,
+        550
+    );
+
+
+    /*
+     * Floor tiles.
+     */
+
+    ctx.strokeStyle =
+        "rgba(255,255,255,0.035)";
+
+    ctx.lineWidth = 1;
+
+    for (
+        let x = 60;
+        x <= 1040;
+        x += 42
+    ) {
+
+        ctx.beginPath();
+        ctx.moveTo(x, 65);
+        ctx.lineTo(x, 615);
+        ctx.stroke();
+    }
+
+    for (
+        let y = 65;
+        y <= 615;
+        y += 42
+    ) {
+
+        ctx.beginPath();
+        ctx.moveTo(60, y);
+        ctx.lineTo(1040, y);
+        ctx.stroke();
+    }
+
+
+    /*
+     * Room shading.
+     */
+
+    drawRoomZone(
+        60,
+        65,
+        270,
+        235,
+        "ROOM A"
+    );
+
+    drawRoomZone(
+        350,
+        85,
+        330,
+        375,
+        "ROOM B"
+    );
+
+    drawRoomZone(
+        700,
+        340,
+        340,
+        275,
+        "ROOM C"
+    );
+
+    drawRoomZone(
+        840,
+        65,
+        200,
+        190,
+        "STORAGE"
+    );
+
+
+    /*
+     * Hallway.
+     */
+
+    ctx.fillStyle =
+        "rgba(255,255,255,0.018)";
+
+    ctx.fillRect(
+        350,
+        480,
+        690,
+        135
+    );
+}
+
+function drawRoomZone(
+    x,
+    y,
+    width,
+    height,
+    label
+) {
+    ctx.fillStyle =
+        "rgba(255,255,255,0.012)";
+
+    ctx.fillRect(
+        x,
+        y,
+        width,
+        height
+    );
+
+    ctx.fillStyle =
+        "rgba(255,180,90,0.12)";
+
+    ctx.font =
+        "700 9px Arial";
+
+    ctx.letterSpacing = "2px";
+
+    ctx.fillText(
+        label,
+        x + 13,
+        y + 17
+    );
+}
+
+
+/*
+ * Cracks
+ */
+
+function drawCracks() {
+
+    const cracks = [
+        {
+            x: 125,
+            y: 260,
+            scale: 1.2
+        },
+        {
+            x: 470,
+            y: 310,
+            scale: 1
+        },
+        {
+            x: 760,
+            y: 290,
+            scale: 1.35
+        },
+        {
+            x: 920,
+            y: 450,
+            scale: 0.9
+        },
+        {
+            x: 620,
+            y: 555,
+            scale: 1.15
+        }
+    ];
+
+    cracks.forEach(crack => {
+
+        ctx.save();
+
+        ctx.translate(
+            crack.x,
+            crack.y
+        );
+
+        ctx.scale(
+            crack.scale,
+            crack.scale
+        );
+
+        ctx.strokeStyle =
+            "rgba(5,8,9,0.7)";
+
+        ctx.lineWidth = 2;
+
+        ctx.beginPath();
+
+        ctx.moveTo(0, 0);
+        ctx.lineTo(12, 9);
+        ctx.lineTo(5, 24);
+        ctx.lineTo(20, 34);
+
+        ctx.moveTo(12, 9);
+        ctx.lineTo(27, 2);
+
+        ctx.moveTo(5, 24);
+        ctx.lineTo(-8, 34);
+
+        ctx.stroke();
+
+        ctx.restore();
+    });
+}
+
+
+/*
+ * Warning tape.
+ */
+
+function drawWarningTape() {
+
+    const tapeSegments = [
+        {
+            x: 63,
+            y: 296,
+            width: 110
+        },
+        {
+            x: 700,
+            y: 318,
+            width: 100
+        },
+        {
+            x: 840,
+            y: 273,
+            width: 100
+        }
+    ];
+
+    tapeSegments.forEach(segment => {
+
+        ctx.save();
+
+        ctx.translate(
+            segment.x,
+            segment.y
+        );
+
+        ctx.fillStyle =
+            "rgba(255,184,56,0.85)";
+
+        ctx.fillRect(
+            0,
+            0,
+            segment.width,
+            6
+        );
+
+        ctx.fillStyle =
+            "rgba(25,25,20,0.8)";
+
+        for (
+            let x = -10;
+            x < segment.width;
+            x += 24
+        ) {
+
+            ctx.beginPath();
+
+            ctx.moveTo(x, 0);
+            ctx.lineTo(x + 9, 0);
+            ctx.lineTo(x - 1, 6);
+            ctx.lineTo(x - 10, 6);
+
+            ctx.closePath();
+
+            ctx.fill();
+        }
+
+        ctx.restore();
+    });
+}
+
+
+/* =========================================================
+   OBSTACLE RENDERING
+   ========================================================= */
+
+function drawWall(obstacle) {
+
+    const x = obstacle.x;
+    const y = obstacle.y;
+    const w = obstacle.width;
+    const h = obstacle.height;
+
+    const gradient =
+        ctx.createLinearGradient(
+            x,
+            y,
+            x + w,
+            y + h
+        );
+
+    gradient.addColorStop(
+        0,
+        "#343d40"
+    );
+
+    gradient.addColorStop(
+        0.5,
+        "#252d30"
+    );
+
+    gradient.addColorStop(
+        1,
+        "#171d20"
+    );
+
+    ctx.fillStyle =
+        gradient;
+
+    ctx.fillRect(
+        x,
+        y,
+        w,
+        h
+    );
+
+    ctx.strokeStyle =
+        "rgba(255,255,255,0.09)";
+
+    ctx.strokeRect(
+        x + 0.5,
+        y + 0.5,
+        w - 1,
+        h - 1
+    );
+
+
+    /*
+     * Damaged wall marks.
+     */
+
+    ctx.strokeStyle =
+        "rgba(0,0,0,0.45)";
+
+    ctx.lineWidth = 1;
+
+    if (w > h) {
+
+        for (
+            let px = x + 25;
+            px < x + w - 8;
+            px += 45
+        ) {
+
+            ctx.beginPath();
+
+            ctx.moveTo(
+                px,
+                y + h * 0.35
+            );
+
+            ctx.lineTo(
+                px + 8,
+                y + h * 0.65
+            );
+
+            ctx.stroke();
+        }
+
+    } else {
+
+        for (
+            let py = y + 15;
+            py < y + h - 8;
+            py += 35
+        ) {
+
+            ctx.beginPath();
+
+            ctx.moveTo(
+                x + w * 0.35,
+                py
+            );
+
+            ctx.lineTo(
+                x + w * 0.65,
+                py + 8
+            );
+
+            ctx.stroke();
+        }
+    }
+}
+
+
+function drawDebris(obstacle) {
+
+    ctx.save();
+
+    ctx.translate(
+        obstacle.x +
+            obstacle.width / 2,
+        obstacle.y +
+            obstacle.height / 2
+    );
+
+    ctx.rotate(
+        obstacle.rotation
+    );
+
+    const w =
+        obstacle.width;
+
+    const h =
+        obstacle.height;
+
+    ctx.fillStyle =
+        "#4a4740";
+
+    ctx.fillRect(
+        -w / 2,
+        -h / 2,
+        w,
+        h
+    );
+
+    ctx.fillStyle =
+        "#5d574d";
+
+    ctx.fillRect(
+        -w / 2 + 4,
+        -h / 2 + 4,
+        w * 0.35,
+        h * 0.25
+    );
+
+    ctx.strokeStyle =
+        "rgba(0,0,0,0.55)";
+
+    ctx.strokeRect(
+        -w / 2,
+        -h / 2,
+        w,
+        h
+    );
+
+    /*
+     * Small rubble pieces.
+     */
+
+    ctx.fillStyle =
+        "#777067";
+
+    ctx.fillRect(
+        -w * 0.35,
+        h * 0.2,
+        7,
+        5
+    );
+
+    ctx.fillRect(
+        w * 0.15,
+        -h * 0.15,
+        8,
+        6
+    );
+
+    ctx.restore();
+}
+
+
+function drawFurniture(obstacle) {
+
+    const x =
+        obstacle.x;
+
+    const y =
+        obstacle.y;
+
+    const w =
+        obstacle.width;
+
+    const h =
+        obstacle.height;
+
+    ctx.fillStyle =
+        "#303638";
+
+    ctx.fillRect(
+        x,
+        y,
+        w,
+        h
+    );
+
+    ctx.strokeStyle =
+        "#555c5e";
+
+    ctx.strokeRect(
+        x + 1,
+        y + 1,
+        w - 2,
+        h - 2
+    );
+
+    /*
+     * Broken furniture highlight.
+     */
+
+    ctx.strokeStyle =
+        "rgba(255,173,83,0.25)";
+
+    ctx.beginPath();
+
+    ctx.moveTo(
+        x + 5,
+        y + h * 0.3
+    );
+
+    ctx.lineTo(
+        x + w * 0.7,
+        y + h * 0.65
+    );
+
+    ctx.stroke();
+}
+
+
+function drawDoor(obstacle) {
+
+    const x =
+        obstacle.x;
+
+    const y =
+        obstacle.y;
+
+    const w =
+        obstacle.width;
+
+    const h =
+        obstacle.height;
+
+    ctx.fillStyle =
+        "#7a522e";
+
+    ctx.fillRect(
+        x,
+        y,
+        w,
+        h
+    );
+
+    ctx.strokeStyle =
+        "#d18c45";
+
+    ctx.strokeRect(
+        x + 2,
+        y + 2,
+        w - 4,
+        h - 4
+    );
+
+    ctx.fillStyle =
+        "#e8bc6b";
+
+    ctx.beginPath();
+
+    ctx.arc(
+        x + w / 2,
+        y + h / 2,
+        2,
+        0,
+        Math.PI * 2
+    );
+
+    ctx.fill();
+}
+
+
+function drawBlockedDoor(obstacle) {
+
+    drawDoor(obstacle);
+
+    const x =
+        obstacle.x;
+
+    const y =
+        obstacle.y;
+
+    const w =
+        obstacle.width;
+
+    const h =
+        obstacle.height;
+
+    ctx.strokeStyle =
+        "#ff554c";
+
+    ctx.lineWidth = 3;
+
+    ctx.beginPath();
+
+    ctx.moveTo(
+        x - 3,
+        y
+    );
+
+    ctx.lineTo(
+        x + w + 3,
+        y + h
+    );
+
+    ctx.moveTo(
+        x + w + 3,
+        y
+    );
+
+    ctx.lineTo(
+        x - 3,
+        y + h
+    );
+
+    ctx.stroke();
+
+    ctx.lineWidth = 1;
+}
+
+
+/* =========================================================
+   EMERGENCY LIGHTS
+   ========================================================= */
+
+function setupEmergencyLights() {
+
+    emergencyLights = [
+        {
+            x: 88,
+            y: 95,
+            phase: 0
+        },
+        {
+            x: 370,
+            y: 105,
+            phase: 1.4
+        },
+        {
+            x: 715,
+            y: 105,
+            phase: 2.3
+        },
+        {
+            x: 965,
+            y: 355,
+            phase: 0.7
+        },
+        {
+            x: 965,
+            y: 590,
+            phase: 1.9
+        }
+    ];
+}
+
+function drawEmergencyLights(time) {
+
+    emergencyLights.forEach(light => {
+
+        const pulse =
+            0.55 +
+            Math.sin(
+                time * 0.004 +
+                light.phase
+            ) *
+            0.35;
+
+        ctx.save();
+
+        ctx.globalAlpha =
+            pulse * 0.25;
+
+        const glow =
+            ctx.createRadialGradient(
+                light.x,
+                light.y,
+                1,
+                light.x,
+                light.y,
+                48
+            );
+
+        glow.addColorStop(
+            0,
+            "rgba(255,60,45,0.55)"
+        );
+
+        glow.addColorStop(
+            1,
+            "rgba(255,40,30,0)"
+        );
+
+        ctx.fillStyle =
+            glow;
+
+        ctx.beginPath();
+
+        ctx.arc(
+            light.x,
+            light.y,
+            48,
+            0,
+            Math.PI * 2
+        );
+
+        ctx.fill();
+
+        ctx.globalAlpha = 1;
+
+        ctx.fillStyle =
+            "#5c2725";
+
+        ctx.fillRect(
+            light.x - 5,
+            light.y - 3,
+            10,
+            6
+        );
+
+        ctx.fillStyle =
+            `rgba(255,75,55,${pulse})`;
+
+        ctx.beginPath();
+
+        ctx.arc(
+            light.x,
+            light.y,
+            3,
+            0,
+            Math.PI * 2
+        );
+
+        ctx.fill();
+
+        ctx.restore();
+    });
+}
+
+
+/* =========================================================
+   DUST PARTICLES
+   ========================================================= */
+
+function createParticles() {
+
+    dustParticles = [];
+
+    for (
+        let i = 0;
+        i < 85;
+        i++
+    ) {
+
+        dustParticles.push({
+            x:
+                60 +
+                Math.random() * 980,
+
+            y:
+                65 +
+                Math.random() * 550,
+
+            radius:
+                0.5 +
+                Math.random() * 1.6,
+
+            speed:
+                5 +
+                Math.random() * 10,
+
+            phase:
+                Math.random() *
+                Math.PI * 2,
+
+            alpha:
+                0.08 +
+                Math.random() * 0.13
+        });
+    }
+}
+
+function updateParticles(dt) {
+
+    dustParticles.forEach(p => {
+
+        p.y +=
+            p.speed *
+            dt;
+
+        p.x +=
+            Math.sin(
+                p.y * 0.02 +
+                p.phase
+            ) *
+            0.08;
+
+        if (p.y > 610) {
+            p.y = 70;
+        }
+    });
+}
+
+function drawParticles() {
+
+    ctx.save();
+
+    dustParticles.forEach(p => {
+
+        ctx.globalAlpha =
+            p.alpha;
+
+        ctx.fillStyle =
+            "#d8c4a0";
+
+        ctx.beginPath();
+
+        ctx.arc(
+            p.x,
+            p.y,
+            p.radius,
+            0,
+            Math.PI * 2
+        );
+
+        ctx.fill();
+    });
+
+    ctx.restore();
+}
+
+
+/* =========================================================
+   DAMAGE / ATMOSPHERE
+   ========================================================= */
+
+function drawDamageDetails() {
+
+    /*
+     * Broken tile fragments.
+     */
+
+    const fragments = [
+        [170, 275, 7],
+        [183, 281, 4],
+        [560, 325, 6],
+        [572, 330, 3],
+        [865, 435, 7],
+        [875, 441, 4],
+        [335, 550, 5],
+        [347, 556, 3]
+    ];
+
+    ctx.fillStyle =
+        "rgba(126,119,103,0.7)";
+
+    fragments.forEach(fragment => {
+
+        ctx.beginPath();
+
+        ctx.moveTo(
+            fragment[0],
+            fragment[1]
+        );
+
+        ctx.lineTo(
+            fragment[0] +
+                fragment[2],
+            fragment[1] - 2
+        );
+
+        ctx.lineTo(
+            fragment[0] +
+                fragment[2] / 2,
+            fragment[1] +
+                fragment[2]
+        );
+
+        ctx.closePath();
+
+        ctx.fill();
+    });
+
+
+    /*
+     * Exit marker.
+     */
+
+    ctx.fillStyle =
+        "rgba(100,220,140,0.07)";
+
+    ctx.fillRect(
+        950,
+        550,
+        50,
+        60
+    );
+
+    ctx.strokeStyle =
+        "rgba(100,220,140,0.55)";
+
+    ctx.strokeRect(
+        950,
+        550,
+        50,
+        60
+    );
+
+    ctx.fillStyle =
+        "rgba(120,230,150,0.8)";
+
+    ctx.font =
+        "700 8px Arial";
+
+    ctx.fillText(
+        "EXIT",
+        965,
+        582
+    );
+}
+
+
+/* =========================================================
+   FULL ENVIRONMENT
+   ========================================================= */
+
+function drawWorld(time) {
+
+    ctx.clearRect(
+        0,
+        0,
+        WORLD.width,
+        WORLD.height
+    );
+
+    drawFloor();
+
+    drawDamageDetails();
+
+    drawCracks();
+
+    drawWarningTape();
+
+    obstacles.forEach(
+        obstacle =>
+            obstacle.draw(ctx)
+    );
+
+    drawEmergencyLights(
+        time
+    );
+
+    drawParticles();
+
+    /*
+     * Draw player last so it remains
+     * visually readable above floor objects.
+     */
+
+    drawPlayer();
+
+    /*
+     * Proximity feedback.
+     */
+
+    const nearest =
+        getNearestObstacleDistance();
+
+    if (nearest < 55) {
+
+        ctx.save();
+
+        ctx.strokeStyle =
+            nearest < 25
+                ? "rgba(255,70,55,0.45)"
+                : "rgba(255,165,65,0.3)";
+
+        ctx.lineWidth = 1;
+
+        ctx.beginPath();
+
+        ctx.arc(
+            player.x,
+            player.y,
+            player.interactionRadius,
+            0,
+            Math.PI * 2
+        );
+
+        ctx.stroke();
+
+        ctx.restore();
+    }
+}
+
+
+/* =========================================================
+   TIMER
+   ========================================================= */
+
+function updateTimer(dt) {
+
+    gameTime -= dt;
+
+    if (gameTime <= 0) {
+
+        gameTime = 0;
+
+        endMission(
+            false,
+            "TIME EXPIRED — THE SEARCH WINDOW HAS CLOSED."
+        );
+    }
+
+    updateHUD();
+}
+
+
+/* =========================================================
+   HUD
+   ========================================================= */
+
+function updateHUD() {
+
+    const timerDisplay =
+        document.getElementById(
+            "timerDisplay"
+        );
+
+    const scoreDisplay =
+        document.getElementById(
+            "scoreDisplay"
+        );
+
+    const survivorDisplay =
+        document.getElementById(
+            "survivorDisplay"
+        );
+
+    timerDisplay.textContent =
+        Math.ceil(gameTime)
+            .toString()
+            .padStart(2, "0");
+
+    scoreDisplay.textContent =
+        score
+            .toString()
+            .padStart(4, "0");
+
+    survivorDisplay.textContent =
+        `${survivorsFound} / 3`;
+
+    if (gameTime <= 15) {
+        timerDisplay.style.color =
+            "#ff4d43";
+    } else {
+        timerDisplay.style.color =
+            "#ffb967";
+    }
+}
+
+
+/* =========================================================
+   MISSION CONTROL
+   ========================================================= */
+
+function resetMission() {
+
+    gameTime = 72;
+    score = 0;
+    survivorsFound = 0;
+
+    player.x = 120;
+    player.y = 230;
+
+    player.vx = 0;
+    player.vy = 0;
+
+    player.facing = "down";
+    player.walkTime = 0;
+
+    gameState = "title";
+
+    document
+        .getElementById("titleOverlay")
+        .classList.remove("hidden");
+
+    document
+        .getElementById("messageOverlay")
+        .classList.add("hidden");
+
+    document
+        .getElementById("objectiveState")
+        .textContent =
+        "LOCATE SURVIVORS";
+
+    updateHUD();
+}
+
+function startMission() {
+
+    gameState = "playing";
+
+    document
+        .getElementById("titleOverlay")
+        .classList.add("hidden");
+
+    document
+        .getElementById("messageOverlay")
+        .classList.add("hidden");
+
+    lastTime =
+        performance.now();
+
+    requestAnimationFrame(
+        gameLoop
+    );
+}
+
+function endMission(
+    success,
+    message
+) {
+
+    if (
+        gameState !== "playing"
+    ) {
+        return;
+    }
+
+    gameState =
+        success
+            ? "complete"
+            : "gameover";
+
+    document
+        .getElementById("messageOverlay")
+        .classList.remove("hidden");
+
+    document
+        .getElementById("messageTitle")
+        .textContent =
+        success
+            ? "MISSION COMPLETE"
+            : "MISSION FAILED";
+
+    document
+        .getElementById("messageText")
+        .textContent =
+        message;
+
+    document
+        .getElementById("messageIcon")
+        .textContent =
+        success
+            ? "✓"
+            : "!";
+
+    document
+        .getElementById("objectiveState")
+        .textContent =
+        success
+            ? "MISSION COMPLETE"
+            : "MISSION FAILED";
+}
+
+
+/* =========================================================
+   MAIN GAME LOOP
+   ========================================================= */
+
+function gameLoop(timestamp) {
+
+    if (
+        gameState !== "playing"
+    ) {
+        drawWorld(timestamp);
+        return;
+    }
+
+    let dt =
+        (timestamp - lastTime) /
+        1000;
+
+    /*
+     * Prevent large frame jumps
+     * from breaking movement/collision.
+     */
+
+    dt = Math.min(
+        dt,
+        0.033
+    );
+
+    lastTime =
+        timestamp;
+
+    updatePlayer(dt);
+
+    updateTimer(dt);
+
+    updateParticles(dt);
+
+    updateProximitySensor();
+
+    drawWorld(timestamp);
+
+    requestAnimationFrame(
+        gameLoop
+    );
+}
+
+
+/* =========================================================
+   BUTTONS
+   ========================================================= */
+
+document
+    .getElementById("startButton")
+    .addEventListener(
+        "click",
+        startMission
+    );
+
+document
+    .getElementById("restartButton")
+    .addEventListener(
+        "click",
+        () => {
+            resetMission();
+            startMission();
+        }
+    );
+
+
+/* =========================================================
+   INITIALIZATION
+   ========================================================= */
+
+function init() {
+
+    buildMap();
+
+    setupEmergencyLights();
+
+    createParticles();
+
+    updateHUD();
+
+    drawWorld(
+        performance.now()
+    );
+}
+
+init();

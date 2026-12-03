@@ -663,3 +663,216 @@
 
 </body>
 </html>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QUAKE RESCUE — 72 Seconds</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+<div class="game-shell">
+
+    <!-- HEADER -->
+    <header class="topbar">
+        <div class="brand">
+            <div class="brand-mark">+</div>
+            <div>
+                <h1>QUAKE RESCUE</h1>
+                <span>72 SECONDS</span>
+            </div>
+        </div>
+
+        <div class="emergency-status">
+            <span class="status-dot"></span>
+            <span>EMERGENCY ACTIVE</span>
+        </div>
+
+        <div class="mission-stats">
+            <div class="stat">
+                <small>LEVEL</small>
+                <strong id="levelDisplay">01</strong>
+            </div>
+
+            <div class="stat">
+                <small>SURVIVORS</small>
+                <strong id="survivorDisplay">0 / 3</strong>
+            </div>
+
+            <div class="stat timer-stat">
+                <small>TIME</small>
+                <strong id="timerDisplay">72</strong>
+            </div>
+
+            <div class="stat">
+                <small>SCORE</small>
+                <strong id="scoreDisplay">0000</strong>
+            </div>
+        </div>
+    </header>
+
+    <!-- MAIN -->
+    <main class="main-layout">
+
+        <section class="game-section">
+
+            <div class="mission-strip">
+                <div>
+                    <span class="label">MISSION OBJECTIVE</span>
+                    <strong>SEARCH THE DAMAGED BUILDING</strong>
+                </div>
+
+                <div class="objective-state" id="objectiveState">
+                    LOCATE SURVIVORS
+                </div>
+            </div>
+
+            <div class="canvas-frame">
+
+                <canvas id="gameCanvas" width="1100" height="680"></canvas>
+
+                <!-- TITLE SCREEN -->
+                <div class="title-overlay" id="titleOverlay">
+                    <div class="title-card">
+                        <div class="hazard-line"></div>
+
+                        <div class="title-icon">+</div>
+
+                        <h2>QUAKE RESCUE</h2>
+                        <p>72 SECONDS</p>
+
+                        <div class="briefing">
+                            <span>EMERGENCY RESPONSE PROTOCOL</span>
+                            <small>
+                                Enter the damaged structure, navigate the unstable
+                                building and locate survivors before time expires.
+                            </small>
+                        </div>
+
+                        <button id="startButton">START MISSION</button>
+                    </div>
+                </div>
+
+                <!-- GAME OVER -->
+                <div class="message-overlay hidden" id="messageOverlay">
+                    <div class="message-card">
+                        <div class="message-icon" id="messageIcon">!</div>
+
+                        <h2 id="messageTitle">MISSION COMPLETE</h2>
+                        <p id="messageText"></p>
+
+                        <button id="restartButton">RESTART MISSION</button>
+                    </div>
+                </div>
+
+                <div class="canvas-vignette"></div>
+            </div>
+
+            <div class="controls-bar">
+                <div class="control-item">
+                    <span class="key">W</span>
+                    <span class="key">A</span>
+                    <span class="key">S</span>
+                    <span class="key">D</span>
+                    <span>MOVE</span>
+                </div>
+
+                <div class="control-item">
+                    <span class="key wide">↑ ↓ ← →</span>
+                    <span>ALTERNATIVE MOVEMENT</span>
+                </div>
+
+                <div class="control-item">
+                    <span class="interaction-light"></span>
+                    <span>INTERACTION RADIUS</span>
+                </div>
+            </div>
+
+        </section>
+
+        <!-- SIDEBAR -->
+        <aside class="sidebar">
+
+            <div class="panel mission-panel">
+                <div class="panel-heading">
+                    <span class="panel-icon">!</span>
+                    <h3>MISSION STATUS</h3>
+                </div>
+
+                <div class="objective">
+                    <span class="objective-number">01</span>
+                    <div>
+                        <strong>SEARCH BUILDING</strong>
+                        <p>Navigate through the damaged structure.</p>
+                    </div>
+                </div>
+
+                <div class="objective">
+                    <span class="objective-number">02</span>
+                    <div>
+                        <strong>LOCATE SURVIVORS</strong>
+                        <p>Search every accessible room.</p>
+                    </div>
+                </div>
+
+                <div class="objective">
+                    <span class="objective-number">03</span>
+                    <div>
+                        <strong>REACH EXIT</strong>
+                        <p>Return safely through the emergency exit.</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="panel sensor-panel">
+                <div class="panel-heading">
+                    <span class="panel-icon">◉</span>
+                    <h3>STRUCTURAL SENSOR</h3>
+                </div>
+
+                <div class="sensor">
+                    <div class="sensor-track">
+                        <div class="sensor-fill" id="sensorFill"></div>
+                    </div>
+
+                    <div class="sensor-readout">
+                        <span>OBSTACLE PROXIMITY</span>
+                        <strong id="sensorValue">SAFE</strong>
+                    </div>
+                </div>
+            </div>
+
+            <div class="panel instruction-panel">
+                <div class="panel-heading">
+                    <span class="panel-icon">⌁</span>
+                    <h3>FIELD NOTES</h3>
+                </div>
+
+                <p>
+                    Structural damage has blocked several routes.
+                    Move carefully around debris and damaged furniture.
+                </p>
+
+                <div class="warning-note">
+                    <span>⚠</span>
+                    <span>Do not force blocked doors.</span>
+                </div>
+            </div>
+
+        </aside>
+    </main>
+
+    <footer>
+        <span>QUAKE RESPONSE UNIT</span>
+        <span>BUILDING ZONE 04 — INTERNAL SEARCH</span>
+        <span>PHASE 04 / COLLISION SYSTEM</span>
+    </footer>
+
+</div>
+
+<script src="script.js"></script>
+</body>
+</html>
