@@ -268,3 +268,163 @@
 </body>
 </html>
 
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Earthquake Response | G0979</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="game-wrapper">
+
+    <header class="top-header">
+        <div class="brand">
+            <span class="brand-icon">✦</span>
+            <div>
+                <h1>EARTHQUAKE RESPONSE</h1>
+                <p>EMERGENCY RESCUE OPERATIONS · G0979</p>
+            </div>
+        </div>
+        <div class="status" id="operationStatus">● READY</div>
+    </header>
+
+    <main class="game-layout">
+
+        <section class="game-panel">
+
+            <div class="game-toolbar">
+                <div>
+                    <span class="small-label">CURRENT MISSION</span>
+                    <h2 id="levelName">LEVEL 01 — BASIC RESPONSE</h2>
+                </div>
+                <div class="level-tag" id="levelTag">01 / 02</div>
+            </div>
+
+            <div class="canvas-container">
+                <canvas id="gameCanvas" width="1000" height="600"></canvas>
+
+                <div id="startScreen" class="overlay">
+                    <div class="overlay-card">
+                        <span class="gold-symbol">✦</span>
+                        <h2>EARTHQUAKE RESPONSE</h2>
+                        <p>Locate survivors. Adapt to instability. Complete the rescue.</p>
+                        <div class="instructions">
+                            <p><b>W A S D / ARROWS</b> — Move</p>
+                            <p><b>E</b> — Investigate / Rescue</p>
+                            <p><b>ESC</b> — Pause</p>
+                        </div>
+                        <button id="startButton">BEGIN MISSION</button>
+                    </div>
+                </div>
+
+                <div id="pauseScreen" class="overlay hidden">
+                    <div class="overlay-card">
+                        <h2>MISSION PAUSED</h2>
+                        <p>All game activity has been suspended.</p>
+                        <button id="resumeButton">RESUME</button>
+                        <button id="restartButton" class="secondary">RESTART LEVEL</button>
+                        <button id="pauseMenuButton" class="secondary">MAIN MENU</button>
+                    </div>
+                </div>
+
+                <div id="resultScreen" class="overlay hidden">
+                    <div class="overlay-card">
+                        <span class="gold-symbol">✦</span>
+                        <h2 id="resultTitle">LEVEL COMPLETE</h2>
+                        <p id="resultMessage"></p>
+                        <div class="result-stats">
+                            <div>
+                                <span>SURVIVORS</span>
+                                <strong id="resultSurvivors">0 / 0</strong>
+                            </div>
+                            <div>
+                                <span>SCORE</span>
+                                <strong id="resultScore">0</strong>
+                            </div>
+                        </div>
+                        <button id="continueButton">CONTINUE</button>
+                        <button id="resultMenuButton" class="secondary">MAIN MENU</button>
+                    </div>
+                </div>
+
+            </div>
+
+            <div class="game-controls">
+                <span>WASD / ARROWS — MOVE</span>
+                <span>E — INVESTIGATE / RESCUE</span>
+                <span>ESC — PAUSE</span>
+            </div>
+
+        </section>
+
+        <aside class="sidebar">
+
+            <div class="stat-card">
+                <span class="small-label">SURVIVORS RESCUED</span>
+                <div class="stat-number" id="rescuedCount">0 / 3</div>
+                <div class="progress-track">
+                    <div id="progressBar"></div>
+                </div>
+            </div>
+
+            <div class="stat-card">
+                <span class="small-label">MISSION SCORE</span>
+                <div class="stat-number" id="scoreValue">0</div>
+            </div>
+
+            <div class="stat-card" id="timerCard">
+                <span class="small-label">LEVEL 2 COUNTDOWN</span>
+                <div class="stat-number" id="timerValue">02:00</div>
+                <p class="timer-caption" id="timerCaption">Timer activates in Level 2</p>
+            </div>
+
+            <div class="stat-card">
+                <span class="small-label">STRUCTURAL STABILITY</span>
+                <div class="stability-value" id="stabilityText">STABLE</div>
+                <div class="progress-track">
+                    <div id="stabilityBar"></div>
+                </div>
+            </div>
+
+            <div class="mission-card">
+                <span class="small-label">EARTHQUAKE STATUS</span>
+                <h3 id="hazardTitle">NORMAL CONDITIONS</h3>
+                <p id="hazardDescription">Building conditions are stable.</p>
+                <div id="warningIndicator">● ALL CLEAR</div>
+            </div>
+
+            <div class="mission-card">
+                <span class="small-label">MISSION OBJECTIVE</span>
+                <h3>Locate & Rescue</h3>
+                <ul>
+                    <li>Explore the damaged building.</li>
+                    <li>Investigate suspicious locations.</li>
+                    <li>Identify hidden survivors.</li>
+                    <li>Confirm each rescue.</li>
+                </ul>
+            </div>
+
+            <div class="message-card">
+                <span class="small-label">FIELD COMMUNICATION</span>
+                <p id="gameMessage">Awaiting deployment...</p>
+            </div>
+
+            <button id="pauseButton" class="pause-button">Ⅱ &nbsp; PAUSE MISSION</button>
+
+        </aside>
+    </main>
+
+    <footer>
+        <span>EMERGENCY RESPONSE DIVISION</span>
+        <span>G0979 · TWO-LEVEL RESCUE SIMULATION</span>
+    </footer>
+
+</div>
+
+<script src="game.js"></script>
+</body>
+</html>
+

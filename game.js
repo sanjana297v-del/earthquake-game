@@ -1968,3 +1968,1471 @@ function gameLoop(timestamp) {
 // ================================================
 
 initializeGame();
+
+"use strict";
+
+// ==================================================
+// EARTHQUAKE RESPONSE G0979
+// LEVEL 1 + LEVEL 2
+// Single-screen HTML5 Canvas game
+// ==================================================
+
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+
+const W = 1000;
+const H = 600;
+
+const $ = id => document.getElementById(id);
+
+const keys = Object.create(null);
+
+let gameState = "menu";
+let currentLevel = 0;
+let lastTime = 0;
+let animationTime = 0;
+
+let totalScore = 0;
+let levelScore = 0;
+let rescued = 0;
+let timer = 120;
+let stability = 100;
+let shakeAmount = 0;
+let rescueLocked = false;
+
+// ==================================================
+// PLAYER
+// ==================================================
+
+const player = {
+    x: 75,
+    y: 270,
+    w: 27,
+    h: 38,
+    speed: 190,
+    facing: 1,
+    moving: false,
+    walkTime: 0
+};
+
+// ==================================================
+// LEVEL DATA
+// ==================================================
+
+const levelData = [
+    {
+        name: "LEVEL 01 — BASIC EARTHQUAKE RESPONSE",
+        duration: 0,
+        survivors: [
+            { x: 175, y: 150 },
+            { x: 805, y: 250 },
+            { x: 800, y: 470 }
+        ],
+        obstacles: [
+            {
+                id: "cabinet",
+                x: 280, y: 105, w: 115, h: 65,
+                type: "cabinet"
+            },
+            {
+                id: "sofa",
+                x: 590, y: 105, w: 130, h: 65,
+                type: "sofa"
+            },
+            {
+                id: "debris",
+                x: 400, y: 320, w: 100, h: 60,
+                type: "debris",
+                moving: true,
+                targets: [425, 400]
+            },
+            {
+                id: "table",
+                x: 650, y: 390, w: 110, h: 60,
+                type: "table"
+            }
+        ],
+        eventInterval: 23,
+        eventIntensity: 0.8
+    },
+
+    {
+        name: "LEVEL 02 — ADVANCED EARTHQUAKE RESPONSE",
+        duration: 120,
+        survivors: [
+            { x: 145, y: 145 },
+            { x: 490, y: 145 },
+            { x: 850, y: 260 },
+            { x: 170, y: 465 },
+            { x: 825, y: 470 }
+        ],
+        obstacles: [
+            {
+                id: "cabinet",
+                x: 245, y: 90, w: 120, h: 70,
+                type: "cabinet"
+            },
+            {
+                id: "sofa",
+                x: 650, y: 90, w: 130, h: 65,
+                type: "sofa"
+            },
+            {
+                id: "debris1",
+                x: 390, y: 230, w: 100, h: 65,
+                type: "debris",
+                moving: true,
+                targets: [430, 390]
+            },
+            {
+                id: "debris2",
+                x: 680, y: 315, w: 105, h: 65,
+                type: "debris",
+                moving: true,
+                targets: [725, 680]
+            },
+            {
+                id: "table",
+                x: 300, y: 400, w: 105, h: 60,
+                type: "table"
+            },
+            {
+                id: "cabinet2",
+                x: 515, y: 430, w: 100, h: 65,
+                type: "cabinet"
+            },
+            {
+                id: "debris3",
+                x: 105, y: 280, w: 85, h: 55,
+                type: "debris"
+            }
+        ],
+        eventInterval: 11,
+        eventIntensity: 1.7
+    }
+];
+
+// ==================================================
+// ACTIVE ENVIRONMENT
+// ==================================================
+
+let environment = null;
+
+function createEnvironment(index) {
+    const data = levelData[index];
+
+    return {
+        bounds: {
+            left: 30,
+            right: 970,
+            top: 45,
+            bottom: 555
+        },
+
+        obstacles: data.obstacles.map(o => ({
+            ...o,
+            baseX: o.x,
+            targetIndex: 0,
+            moving: !!o.moving
+        })),
+
+        survivors: data.survivors.map((s, i) => ({
+            ...s,
+            id: i + 1,
+            found: false,
+            rescued: false
+        })),
+
+        wallCracks: [
+            [[75, 45], [100, 75], [85, 105], [115, 135]],
+            [[820, 45], [795, 75], [815, 110], [780, 140]],
+            [[300, 45], [320, 75], [305, 105]],
+            [[900, 350], [870, 375], [885, 410]]
+        ],
+
+        floorCracks: [
+            [[180, 210], [205, 230], [195, 250], [220, 270]],
+            [[550, 180], [530, 205], [550, 230]],
+            [[350, 460], [380, 445], [395, 470]],
+            [[850, 350], [825, 370], [840, 395]]
+        ],
+
+        dust: Array.from({ length: 65 }, () => ({
+            x: Math.random() * W,
+            y: Math.random() * H,
+            size: 1 + Math.random() * 3,
+            speed: 10 + Math.random() * 15,
+            alpha: 0.1 + Math.random() * 0.2
+        })),
+
+        floorOffset: 0,
+        crackGrowth: 0
+    };
+}
+
+// ==================================================
+// EARTHQUAKE CONTROLLER
+// ==================================================
+
+const earthquake = {
+    phase: "idle",
+    elapsed: 0,
+    nextEvent: 0,
+    eventCount: 0,
+    current: null,
+
+    warningDuration: 2.5,
+    shakingDuration: 3.2,
+    recoveryDuration: 4.5
+};
+
+function resetEarthquake() {
+    earthquake.phase = "idle";
+    earthquake.elapsed = 0;
+    earthquake.nextEvent = 0;
+    earthquake.eventCount = 0;
+    earthquake.current = null;
+
+    shakeAmount = 0;
+}
+
+function startEarthquake() {
+    earthquake.phase = "warning";
+    earthquake.elapsed = 0;
+
+    const intensity =
+        levelData[currentLevel].eventIntensity;
+
+    earthquake.current = {
+        intensity,
+        movementSpeed: currentLevel === 1 ? 34 : 24
+    };
+
+    setMessage(
+        "EARTHQUAKE WARNING! Watch the highlighted environmental areas."
+    );
+
+    updateHazardHUD();
+}
+
+function updateEarthquake(dt) {
+    const config = levelData[currentLevel];
+
+    if (earthquake.phase === "idle") {
+        earthquake.elapsed += dt;
+
+        if (earthquake.elapsed >= earthquake.nextEvent) {
+            startEarthquake();
+        }
+
+        shakeAmount = 0;
+        return;
+    }
+
+    earthquake.elapsed += dt;
+
+    if (earthquake.phase === "warning") {
+        shakeAmount = 0;
+
+        if (
+            earthquake.elapsed >=
+            earthquake.warningDuration
+        ) {
+            earthquake.phase = "shaking";
+            earthquake.elapsed = 0;
+
+            setMessage(
+                "STRUCTURAL MOVEMENT! Debris is shifting."
+            );
+
+            updateHazardHUD();
+        }
+    }
+
+    else if (earthquake.phase === "shaking") {
+        shakeAmount =
+            earthquake.current.intensity * 2.5;
+
+        updateMovingGeometry(dt);
+        updateStructuralCracks(dt);
+
+        if (
+            earthquake.elapsed >=
+            earthquake.shakingDuration
+        ) {
+            earthquake.phase = "recovery";
+            earthquake.elapsed = 0;
+
+            shakeAmount = 0;
+
+            environment.floorOffset = 0;
+
+            setMessage(
+                "Earthquake movement has stopped. Continue your search."
+            );
+
+            updateHazardHUD();
+        }
+    }
+
+    else if (earthquake.phase === "recovery") {
+        shakeAmount = 0;
+
+        if (
+            earthquake.elapsed >=
+            earthquake.recoveryDuration
+        ) {
+            finishEarthquake();
+        }
+    }
+}
+
+function finishEarthquake() {
+    earthquake.phase = "idle";
+    earthquake.elapsed = 0;
+    earthquake.eventCount++;
+
+    earthquake.nextEvent =
+        levelData[currentLevel].eventInterval;
+
+    earthquake.current = null;
+
+    stability = Math.min(100, stability + 4);
+
+    environment.floorOffset = 0;
+
+    updateHazardHUD();
+    updateHUD();
+
+    setMessage(
+        "Recovery period complete. Continue locating survivors."
+    );
+}
+
+// ==================================================
+// ADVANCED MOVING GEOMETRY
+// ==================================================
+
+function rectanglesOverlap(a, b) {
+    return (
+        a.x < b.x + b.w &&
+        a.x + a.w > b.x &&
+        a.y < b.y + b.h &&
+        a.y + a.h > b.y
+    );
+}
+
+function objectBlocksPlayer(o, x) {
+    const proposed = {
+        x,
+        y: o.y,
+        w: o.w,
+        h: o.h
+    };
+
+    return rectanglesOverlap(proposed, player);
+}
+
+function objectBlocksSurvivor(o, x) {
+    const proposed = {
+        x,
+        y: o.y,
+        w: o.w,
+        h: o.h
+    };
+
+    return environment.survivors.some(s => {
+        if (s.rescued) return false;
+
+        const safeArea = {
+            x: s.x - 27,
+            y: s.y - 27,
+            w: 54,
+            h: 54
+        };
+
+        return rectanglesOverlap(proposed, safeArea);
+    });
+}
+
+function objectBlocksOtherObject(o, x) {
+    const proposed = {
+        x,
+        y: o.y,
+        w: o.w,
+        h: o.h
+    };
+
+    return environment.obstacles.some(other => {
+        if (other.id === o.id || !other.solid) return false;
+        return rectanglesOverlap(proposed, other);
+    });
+}
+
+function updateMovingGeometry(dt) {
+    if (earthquake.phase !== "shaking") return;
+
+    const intensity =
+        earthquake.current.intensity;
+
+    environment.obstacles.forEach(o => {
+        if (!o.moving) return;
+
+        const targetX = o.targets[o.targetIndex];
+
+        const difference = targetX - o.x;
+
+        if (Math.abs(difference) < 1) {
+            o.x = targetX;
+            o.targetIndex =
+                (o.targetIndex + 1) % o.targets.length;
+            return;
+        }
+
+        const direction = Math.sign(difference);
+
+        const step =
+            direction *
+            earthquake.current.movementSpeed *
+            intensity * dt;
+
+        const nextX =
+            o.x + Math.sign(step) *
+            Math.min(Math.abs(step), Math.abs(difference));
+
+        // Never move geometry into the player,
+        // survivors or another solid object.
+        if (
+            !objectBlocksPlayer(o, nextX) &&
+            !objectBlocksSurvivor(o, nextX) &&
+            !objectBlocksOtherObject(o, nextX)
+        ) {
+            o.x = nextX;
+        }
+    });
+
+    // Visual floor movement only.
+    // Floor collision boundaries remain constant.
+    environment.floorOffset =
+        Math.sin(animationTime * 5) *
+        (currentLevel === 1 ? 3 : 1);
+}
+
+// ==================================================
+// PLAYER COLLISION
+// ==================================================
+
+function isPlayerColliding() {
+    const b = environment.bounds;
+
+    if (
+        player.x < b.left ||
+        player.x + player.w > b.right ||
+        player.y < b.top ||
+        player.y + player.h > b.bottom
+    ) {
+        return true;
+    }
+
+    return environment.obstacles.some(o => {
+        if (o.solid === false) return false;
+
+        return rectanglesOverlap(player, o);
+    });
+}
+
+function movePlayerAxis(dx, dy) {
+    const oldX = player.x;
+    const oldY = player.y;
+
+    player.x += dx;
+    player.y += dy;
+
+    if (isPlayerColliding()) {
+        player.x = oldX;
+        player.y = oldY;
+    }
+
+    const b = environment.bounds;
+
+    player.x = Math.max(
+        b.left,
+        Math.min(b.right - player.w, player.x)
+    );
+
+    player.y = Math.max(
+        b.top,
+        Math.min(b.bottom - player.h, player.y)
+    );
+}
+
+function updatePlayer(dt) {
+    let dx = 0;
+    let dy = 0;
+
+    if (keys.w || keys.arrowup) dy--;
+    if (keys.s || keys.arrowdown) dy++;
+    if (keys.a || keys.arrowleft) dx--;
+    if (keys.d || keys.arrowright) dx++;
+
+    const length = Math.hypot(dx, dy);
+
+    player.moving = length > 0;
+
+    if (!length) return;
+
+    dx /= length;
+    dy /= length;
+
+    if (dx !== 0) player.facing = dx;
+
+    const speed = player.speed * dt;
+
+    // Substeps improve collision reliability.
+    const distance = Math.max(
+        Math.abs(dx * speed),
+        Math.abs(dy * speed)
+    );
+
+    const steps = Math.max(1, Math.ceil(distance / 4));
+
+    for (let i = 0; i < steps; i++) {
+        movePlayerAxis(
+            dx * speed / steps,
+            dy * speed / steps
+        );
+    }
+
+    player.walkTime += dt * 10;
+}
+
+// ==================================================
+// PLAYER DRAWING
+// ==================================================
+
+function drawPlayer() {
+    const bob = player.moving ?
+        Math.sin(player.walkTime) * 2 : 0;
+
+    const x = player.x;
+    const y = player.y + bob;
+
+    ctx.fillStyle = "#0008";
+
+    ctx.beginPath();
+    ctx.ellipse(
+        x + 14, y + 39, 18, 5,
+        0, 0, Math.PI * 2
+    );
+    ctx.fill();
+
+    const leg = player.moving ?
+        Math.sin(player.walkTime) * 3 : 0;
+
+    ctx.fillStyle = "#25232b";
+    ctx.fillRect(x + 5, y + 25 + leg, 7, 12);
+    ctx.fillRect(x + 16, y + 25 - leg, 7, 12);
+
+    ctx.fillStyle = "#9b5934";
+    ctx.fillRect(x + 3, y + 12, 22, 17);
+
+    ctx.fillStyle = "#e5c87e";
+    ctx.fillRect(x + 4, y + 19, 20, 3);
+
+    ctx.fillStyle = "#c58e69";
+    ctx.beginPath();
+    ctx.arc(x + 14, y + 7, 8, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#d1a950";
+    ctx.beginPath();
+    ctx.arc(x + 14, y + 5, 9, Math.PI, 0);
+    ctx.fill();
+
+    ctx.fillRect(x + 5, y + 5, 18, 3);
+}
+
+// ==================================================
+// ENVIRONMENT
+// ==================================================
+
+function drawEnvironment() {
+    ctx.fillStyle = "#473a32";
+    ctx.fillRect(0, 0, W, H);
+
+    const advanced = currentLevel === 1;
+
+    for (let y = 45; y < H; y += 60) {
+        for (let x = 30; x < W; x += 65) {
+            ctx.fillStyle =
+                ((x + y) / 5) % 2 > 1 ?
+                "#665448" : "#5a4b40";
+
+            ctx.fillRect(
+                x + environment.floorOffset,
+                y,
+                63,
+                58
+            );
+
+            ctx.strokeStyle = "#806d5d";
+            ctx.strokeRect(
+                x + environment.floorOffset,
+                y,
+                63,
+                58
+            );
+        }
+    }
+
+    // Damaged room boundaries.
+    ctx.fillStyle = "#342622";
+    ctx.fillRect(0, 0, W, 45);
+    ctx.fillRect(0, 0, 30, H);
+    ctx.fillRect(970, 0, 30, H);
+    ctx.fillRect(0, 555, W, 45);
+
+    // Room doorway
+    ctx.strokeStyle = "#c49a5b";
+    ctx.lineWidth = 4;
+    ctx.strokeRect(450, 45, 100, 0);
+
+    // Structural wall supports
+    ctx.fillStyle = "#514038";
+    ctx.fillRect(30, 45, 13, 510);
+    ctx.fillRect(957, 45, 13, 510);
+
+    if (advanced) {
+        ctx.fillStyle = "#6c493b";
+        ctx.fillRect(43, 190, 12, 90);
+        ctx.fillRect(945, 360, 12, 85);
+    }
+
+    drawCracks();
+}
+
+function drawCracks() {
+    const advanced = currentLevel === 1;
+
+    ctx.save();
+
+    environment.wallCracks.forEach((crack, index) => {
+        ctx.beginPath();
+
+        crack.forEach((point, i) => {
+            const x = point[0];
+            const y = point[1];
+
+            if (i === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+        });
+
+        const growth = environment.crackGrowth;
+
+        ctx.strokeStyle = "#30221e";
+        ctx.lineWidth =
+            2 + growth * 2 + (advanced ? 1 : 0);
+
+        ctx.stroke();
+
+        if (growth > 0.2) {
+            ctx.strokeStyle = "#a08a73";
+            ctx.lineWidth = 1;
+            ctx.stroke();
+        }
+    });
+
+    environment.floorCracks.forEach(points => {
+        ctx.beginPath();
+
+        points.forEach((p, i) => {
+            if (i === 0) ctx.moveTo(p[0], p[1]);
+            else ctx.lineTo(p[0], p[1]);
+        });
+
+        ctx.strokeStyle = "#30231e";
+        ctx.lineWidth = advanced ? 3 : 2;
+        ctx.stroke();
+    });
+
+    ctx.restore();
+}
+
+function updateStructuralCracks(dt) {
+    environment.crackGrowth = Math.min(
+        1,
+        environment.crackGrowth +
+        dt * (currentLevel === 1 ? 0.018 : 0.04)
+    );
+}
+
+// ==================================================
+// OBSTACLE DRAWING
+// ==================================================
+
+function drawObstacles() {
+    environment.obstacles.forEach(o => {
+        ctx.save();
+
+        if (o.type === "cabinet") {
+            ctx.fillStyle = "#51352d";
+            ctx.fillRect(o.x, o.y, o.w, o.h);
+
+            ctx.strokeStyle = "#c09a66";
+            ctx.lineWidth = 3;
+            ctx.strokeRect(o.x, o.y, o.w, o.h);
+
+            ctx.fillStyle = "#d4b574";
+            ctx.fillRect(
+                o.x + o.w - 15,
+                o.y + 28,
+                5, 8
+            );
+        }
+
+        else if (o.type === "sofa") {
+            ctx.fillStyle = "#633746";
+            ctx.fillRect(o.x, o.y, o.w, o.h);
+
+            ctx.strokeStyle = "#aa806d";
+            ctx.lineWidth = 3;
+            ctx.strokeRect(o.x, o.y, o.w, o.h);
+
+            ctx.fillStyle = "#80505a";
+            ctx.fillRect(
+                o.x + 8, o.y + 8,
+                o.w - 16, 20
+            );
+        }
+
+        else if (o.type === "table") {
+            ctx.fillStyle = "#79543a";
+            ctx.fillRect(o.x, o.y, o.w, o.h);
+
+            ctx.strokeStyle = "#d0a66c";
+            ctx.strokeRect(o.x, o.y, o.w, o.h);
+        }
+
+        else {
+            ctx.fillStyle = "#756253";
+
+            ctx.beginPath();
+            ctx.moveTo(o.x, o.y + o.h);
+            ctx.lineTo(o.x + 15, o.y + 5);
+            ctx.lineTo(o.x + 45, o.y + 18);
+            ctx.lineTo(o.x + o.w, o.y + o.h);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.strokeStyle = "#b69a7b";
+            ctx.lineWidth = 2;
+            ctx.stroke();
+        }
+
+        ctx.restore();
+    });
+}
+
+// ==================================================
+// ENVIRONMENTAL WARNING
+// ==================================================
+
+function drawGeometryWarning() {
+    if (
+        earthquake.phase !== "warning" &&
+        earthquake.phase !== "shaking"
+    ) return;
+
+    ctx.save();
+
+    const pulse =
+        0.5 + Math.sin(animationTime * 7) * 0.3;
+
+    environment.obstacles.forEach(o => {
+        if (!o.moving) return;
+
+        ctx.strokeStyle =
+            `rgba(231,177,94,${pulse})`;
+
+        ctx.lineWidth = 3;
+        ctx.setLineDash([7, 5]);
+
+        ctx.strokeRect(
+            o.x - 8,
+            o.y - 8,
+            o.w + 16,
+            o.h + 16
+        );
+
+        ctx.setLineDash([]);
+
+        if (earthquake.phase === "warning") {
+            ctx.fillStyle = "#f0d59d";
+            ctx.font = "bold 11px Arial";
+            ctx.textAlign = "center";
+
+            ctx.fillText(
+                "MOVEMENT WARNING",
+                o.x + o.w / 2,
+                o.y - 15
+            );
+        }
+    });
+
+    ctx.restore();
+}
+
+// ==================================================
+// DUST PARTICLES
+// ==================================================
+
+function updateDust(dt) {
+    environment.dust.forEach(p => {
+        const speed =
+            earthquake.phase === "shaking" ? 35 : 15;
+
+        p.y += speed * dt;
+        p.x += Math.sin(animationTime + p.y * 0.01) * 3 * dt;
+
+        if (p.y > H) {
+            p.y = 40;
+            p.x = Math.random() * W;
+        }
+    });
+}
+
+function drawDust() {
+    environment.dust.forEach(p => {
+        ctx.fillStyle =
+            `rgba(230,207,173,${p.alpha})`;
+
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+    });
+}
+
+// ==================================================
+// SURVIVOR SYSTEM
+// ==================================================
+
+function getNearbySurvivor() {
+    let nearest = null;
+    let nearestDistance = 85;
+
+    environment.survivors.forEach(s => {
+        if (s.rescued) return;
+
+        const distance = Math.hypot(
+            player.x + player.w / 2 - s.x,
+            player.y + player.h / 2 - s.y
+        );
+
+        if (distance < nearestDistance) {
+            nearest = s;
+            nearestDistance = distance;
+        }
+    });
+
+    return nearest;
+}
+
+function investigate() {
+    if (gameState !== "playing") return;
+
+    const survivor = getNearbySurvivor();
+
+    if (!survivor) {
+        setMessage("No survivor nearby. Continue searching.");
+        return;
+    }
+
+    if (!survivor.found) {
+        survivor.found = true;
+
+        setMessage(
+            "SURVIVOR IDENTIFIED! Press E again to confirm rescue."
+        );
+
+        return;
+    }
+
+    survivor.rescued = true;
+    rescued++;
+
+    const points = currentLevel === 0 ? 100 : 150;
+
+    levelScore += points;
+    totalScore += points;
+
+    updateHUD();
+
+    setMessage(
+        `RESCUE CONFIRMED! +${points} POINTS`
+    );
+
+    if (rescued === environment.survivors.length) {
+        finishLevel();
+    }
+}
+
+function drawSurvivors() {
+    environment.survivors.forEach(s => {
+        if (s.rescued) return;
+
+        const distance = Math.hypot(
+            player.x + 13 - s.x,
+            player.y + 19 - s.y
+        );
+
+        if (s.found) {
+            ctx.fillStyle = "#c9a45c";
+
+            ctx.beginPath();
+            ctx.arc(s.x, s.y, 14, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = "#fff0cb";
+            ctx.fillRect(s.x - 4, s.y - 8, 8, 16);
+
+            ctx.fillStyle = "#541a30";
+            ctx.font = "bold 10px Arial";
+            ctx.fillText("!", s.x - 2, s.y + 4);
+        }
+
+        else if (distance < 100) {
+            ctx.strokeStyle = "#d0a45f";
+            ctx.lineWidth = 2;
+            ctx.setLineDash([5, 5]);
+
+            ctx.beginPath();
+            ctx.arc(s.x, s.y, 17, 0, Math.PI * 2);
+            ctx.stroke();
+
+            ctx.setLineDash([]);
+        }
+    });
+}
+
+function drawSearchPrompt() {
+    const survivor = getNearbySurvivor();
+
+    if (!survivor) return;
+
+    ctx.fillStyle = "#28101c";
+    ctx.fillRect(295, 535, 410, 38);
+
+    ctx.strokeStyle = "#c9a45c";
+    ctx.strokeRect(295, 535, 410, 38);
+
+    ctx.fillStyle = "#f0d59d";
+    ctx.font = "bold 13px Arial";
+    ctx.textAlign = "center";
+
+    ctx.fillText(
+        survivor.found ?
+            "PRESS E — CONFIRM SURVIVOR RESCUE" :
+            "PRESS E — INVESTIGATE LOCATION",
+        500, 559
+    );
+
+    ctx.textAlign = "left";
+}
+
+// ==================================================
+// COUNTDOWN TIMER
+// ==================================================
+
+function updateTimer(dt) {
+    if (currentLevel !== 1) return;
+    if (gameState !== "playing") return;
+
+    if (timer <= 0) return;
+
+    timer = Math.max(0, timer - dt);
+
+    if (timer <= 0 && rescued < environment.survivors.length) {
+        timer = 0;
+        finishGame(false);
+    }
+
+    updateTimerHUD();
+}
+
+function updateTimerHUD() {
+    const minutes = Math.floor(timer / 60);
+    const seconds = Math.floor(timer % 60);
+
+    $("timerValue").textContent =
+        `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+
+    $("timerValue").classList.toggle(
+        "timer-danger",
+        timer <= 30
+    );
+}
+
+function resetTimer() {
+    timer = levelData[currentLevel].duration;
+    updateTimerHUD();
+
+    $("timerCaption").textContent =
+        currentLevel === 0 ?
+            "No countdown in Level 1" :
+            "Complete all rescues before time expires";
+}
+
+// ==================================================
+// LEVEL INITIALIZATION
+// ==================================================
+
+function initializeLevel(index) {
+    currentLevel = index;
+
+    environment = createEnvironment(index);
+
+    player.x = 75;
+    player.y = 270;
+    player.walkTime = 0;
+
+    rescued = 0;
+    levelScore = 0;
+    stability = 100;
+
+    rescueLocked = false;
+
+    resetEarthquake();
+    resetTimer();
+
+    $("levelName").textContent =
+        levelData[index].name;
+
+    $("levelTag").textContent =
+        `0${index + 1} / 02`;
+
+    $("operationStatus").textContent =
+        `● LEVEL 0${index + 1} ACTIVE`;
+
+    gameState = "playing";
+
+    updateHUD();
+    updateHazardHUD();
+
+    setMessage(
+        index === 0 ?
+            "Locate and rescue all three survivors." :
+            "Advanced operation started. Locate all five survivors before time expires."
+    );
+}
+
+// ==================================================
+// LEVEL TRANSITION
+// ==================================================
+
+function finishLevel() {
+    if (rescueLocked) return;
+
+    rescueLocked = true;
+    gameState = "levelComplete";
+
+    // Level 2 receives a remaining-time bonus.
+    if (currentLevel === 1) {
+        const bonus = Math.floor(timer) * 10;
+
+        levelScore += bonus;
+        totalScore += bonus;
+    }
+
+    showResult(
+        currentLevel === 0 ?
+            "LEVEL 01 COMPLETE" :
+            "LEVEL 02 COMPLETE",
+        currentLevel === 0 ?
+            "Excellent work! All three survivors have been rescued. You are ready for the advanced rescue operation." :
+            "Outstanding work! All survivors have been located and rescued. Both rescue levels are complete.",
+        currentLevel === 0 ?
+            "CONTINUE TO LEVEL 02" :
+            "MISSION COMPLETED",
+        currentLevel === 0
+    );
+}
+
+function showResult(title, text, buttonText, canContinue) {
+    $("resultTitle").textContent = title;
+    $("resultMessage").textContent = text;
+
+    $("resultSurvivors").textContent =
+        `${rescued} / ${environment.survivors.length}`;
+
+    $("resultScore").textContent = totalScore;
+
+    $("continueButton").textContent = buttonText;
+    $("continueButton").style.display =
+        canContinue ? "inline-block" : "none";
+
+    $("resultScreen").classList.remove("hidden");
+
+    $("operationStatus").textContent =
+        "● OPERATION COMPLETE";
+}
+
+function continueToLevel2() {
+    if (gameState !== "levelComplete") return;
+    if (currentLevel !== 0) return;
+
+    $("resultScreen").classList.add("hidden");
+
+    // Level 2 is initialized only once.
+    initializeLevel(1);
+}
+
+// ==================================================
+// WIN AND LOSE STATES
+// ==================================================
+
+function finishGame(won) {
+    if (
+        gameState !== "playing" ||
+        rescueLocked
+    ) return;
+
+    rescueLocked = true;
+
+    gameState = won ? "victory" : "defeat";
+
+    shakeAmount = 0;
+
+    $("resultTitle").textContent =
+        won ? "MISSION ACCOMPLISHED" : "MISSION TIME EXPIRED";
+
+    $("resultMessage").textContent =
+        won ?
+        "All survivors have been successfully rescued." :
+        "The countdown has ended. Some survivors remain undiscovered or unrescued.";
+
+    $("resultSurvivors").textContent =
+        `${rescued} / ${environment.survivors.length}`;
+
+    $("resultScore").textContent = totalScore;
+
+    $("continueButton").style.display = "none";
+
+    $("resultScreen").classList.remove("hidden");
+
+    $("operationStatus").textContent =
+        won ? "● MISSION COMPLETE" : "● MISSION ENDED";
+}
+
+// ==================================================
+// HUD
+// ==================================================
+
+function updateHUD() {
+    $("rescuedCount").textContent =
+        `${rescued} / ${environment.survivors.length}`;
+
+    $("progressBar").style.width =
+        `${rescued / environment.survivors.length * 100}%`;
+
+    $("scoreValue").textContent = totalScore;
+
+    $("stabilityBar").style.width =
+        `${stability}%`;
+
+    $("stabilityText").textContent =
+        stability > 75 ? "STABLE" :
+        stability > 45 ? "UNSTABLE" :
+        "HIGH INSTABILITY";
+
+    $("stabilityText").style.color =
+        stability > 75 ? "#d5bd81" :
+        stability > 45 ? "#d59b55" :
+        "#e88b7d";
+}
+
+function updateHazardHUD() {
+    const title = $("hazardTitle");
+    const description = $("hazardDescription");
+    const indicator = $("warningIndicator");
+
+    indicator.className = "";
+
+    if (earthquake.phase === "warning") {
+        title.textContent = "EARTHQUAKE WARNING";
+        description.textContent =
+            "Environmental movement expected shortly.";
+
+        indicator.textContent = "⚠ WARNING";
+        indicator.className = "warning";
+    }
+
+    else if (earthquake.phase === "shaking") {
+        title.textContent = "STRUCTURAL MOVEMENT";
+        description.textContent =
+            "Debris and structural sections are shifting.";
+
+        indicator.textContent = "⚠ SHAKING";
+        indicator.className = "shaking";
+    }
+
+    else if (earthquake.phase === "recovery") {
+        title.textContent = "RECOVERY PERIOD";
+        description.textContent =
+            "The building is temporarily recovering.";
+
+        indicator.textContent = "● RECOVERING";
+    }
+
+    else {
+        title.textContent = "NORMAL CONDITIONS";
+        description.textContent =
+            "Continue searching for survivors.";
+
+        indicator.textContent = "● ALL CLEAR";
+    }
+}
+
+function setMessage(text) {
+    $("gameMessage").textContent = text;
+}
+
+// ==================================================
+// PAUSE AND MENU
+// ==================================================
+
+function togglePause() {
+    if (gameState !== "playing") return;
+
+    gameState = "paused";
+
+    $("pauseScreen").classList.remove("hidden");
+}
+
+function resumeGame() {
+    if (gameState !== "paused") return;
+
+    gameState = "playing";
+
+    $("pauseScreen").classList.add("hidden");
+}
+
+function mainMenu() {
+    gameState = "menu";
+
+    $("startScreen").classList.remove("hidden");
+    $("pauseScreen").classList.add("hidden");
+    $("resultScreen").classList.add("hidden");
+
+    $("operationStatus").textContent = "● READY";
+
+    totalScore = 0;
+    levelScore = 0;
+
+    $("scoreValue").textContent = "0";
+}
+
+// ==================================================
+// HAZARD UPDATE
+// ==================================================
+
+function updateHazards(dt) {
+    updateEarthquake(dt);
+
+    if (earthquake.phase === "shaking") {
+        stability = Math.max(
+            currentLevel === 0 ? 80 : 35,
+            stability - dt * (
+                currentLevel === 0 ? 0.4 : 1.1
+            )
+        );
+    }
+
+    else if (earthquake.phase === "recovery") {
+        stability = Math.min(
+            100,
+            stability + dt * 1.5
+        );
+    }
+
+    updateHUD();
+}
+
+// ==================================================
+// RENDERING
+// ==================================================
+
+function render() {
+    ctx.clearRect(0, 0, W, H);
+
+    ctx.save();
+
+    if (
+        gameState === "playing" &&
+        shakeAmount > 0
+    ) {
+        ctx.translate(
+            (Math.random() - 0.5) * shakeAmount,
+            (Math.random() - 0.5) * shakeAmount
+        );
+    }
+
+    drawEnvironment();
+    drawDust();
+    drawObstacles();
+    drawGeometryWarning();
+    drawSurvivors();
+    drawPlayer();
+
+    if (earthquake.phase === "warning") {
+        drawWarningBanner("EARTHQUAKE WARNING");
+    }
+
+    if (earthquake.phase === "shaking") {
+        drawWarningBanner("STRUCTURAL MOVEMENT");
+    }
+
+    if (earthquake.phase === "recovery") {
+        drawWarningBanner("STRUCTURAL RECOVERY");
+    }
+
+    drawSearchPrompt();
+
+    ctx.restore();
+
+    ctx.strokeStyle = "#c9a45c";
+    ctx.lineWidth = 3;
+    ctx.strokeRect(2, 2, W - 4, H - 4);
+}
+
+function drawWarningBanner(text) {
+    const pulse =
+        0.7 + Math.sin(animationTime * 6) * 0.3;
+
+    ctx.save();
+
+    ctx.globalAlpha = pulse;
+    ctx.fillStyle = "#381321";
+    ctx.fillRect(365, 12, 270, 30);
+
+    ctx.strokeStyle = "#d5aa65";
+    ctx.strokeRect(365, 12, 270, 30);
+
+    ctx.fillStyle = "#f2d69a";
+    ctx.font = "bold 13px Arial";
+    ctx.textAlign = "center";
+    ctx.fillText(text, 500, 32);
+
+    ctx.restore();
+}
+
+// ==================================================
+// MAIN UPDATE LOOP
+// ==================================================
+
+function update(dt) {
+    if (gameState !== "playing") return;
+
+    animationTime += dt;
+
+    updatePlayer(dt);
+    updateHazards(dt);
+    updateDust(dt);
+    updateTimer(dt);
+}
+
+// ==================================================
+// SINGLE REQUESTANIMATIONFRAME LOOP
+// ==================================================
+
+function gameLoop(timestamp) {
+    const dt = Math.min(
+        (timestamp - lastTime) / 1000 || 0,
+        0.033
+    );
+
+    lastTime = timestamp;
+
+    update(dt);
+    render();
+
+    requestAnimationFrame(gameLoop);
+}
+
+// ==================================================
+// INPUT AND BUTTONS
+// ==================================================
+
+window.addEventListener("keydown", e => {
+    const key = e.key.toLowerCase();
+
+    if (
+        ["arrowup", "arrowdown", "arrowleft", "arrowright", " "]
+        .includes(key)
+    ) {
+        e.preventDefault();
+    }
+
+    if (keys[key]) return;
+    keys[key] = true;
+
+    if (key === "escape") {
+        if (gameState === "playing") togglePause();
+        else if (gameState === "paused") resumeGame();
+    }
+
+    if (key === "e" && gameState === "playing") {
+        investigate();
+    }
+});
+
+window.addEventListener("keyup", e => {
+    keys[e.key.toLowerCase()] = false;
+});
+
+$("startButton").addEventListener("click", () => {
+    totalScore = 0;
+    initializeLevel(0);
+
+    $("startScreen").classList.add("hidden");
+});
+
+$("resumeButton").addEventListener("click", resumeGame);
+
+$("restartButton").addEventListener("click", () => {
+    $("pauseScreen").classList.add("hidden");
+    initializeLevel(currentLevel);
+});
+
+$("pauseMenuButton").addEventListener("click", mainMenu);
+
+$("pauseButton").addEventListener("click", togglePause);
+
+$("continueButton").addEventListener(
+    "click",
+    continueToLevel2
+);
+
+$("resultMenuButton").addEventListener(
+    "click",
+    mainMenu
+);
+
+$("playAgainButton")?.addEventListener(
+    "click",
+    () => {
+        totalScore = 0;
+        initializeLevel(0);
+    }
+);
+
+// ==================================================
+// INITIALIZATION
+// ==================================================
+
+environment = createEnvironment(0);
+
+resetTimer();
+updateHUD();
+updateHazardHUD();
+
+requestAnimationFrame(gameLoop);
