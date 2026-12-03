@@ -428,3 +428,123 @@
 </body>
 </html>
 
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Earthquake Response</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="game-shell">
+
+    <header class="top-header">
+      <div>
+        <p class="eyebrow">EMERGENCY RESPONSE UNIT</p>
+        <h1>EARTHQUAKE <span>RESPONSE</span></h1>
+      </div>
+      <div class="level-display">
+        <span id="levelName">LEVEL 1</span>
+        <small id="levelTag">INTRODUCTORY RESCUE</small>
+      </div>
+    </header>
+
+    <section class="hud">
+      <div class="hud-card">
+        <small>SURVIVORS RESCUED</small>
+        <strong id="rescuedCount">0 / 3</strong>
+      </div>
+
+      <div class="hud-card">
+        <small>CURRENT SCORE</small>
+        <strong id="scoreValue">0</strong>
+      </div>
+
+      <div class="hud-card" id="timerCard">
+        <small id="timerCaption">LEVEL 2 TIMER</small>
+        <strong id="timerValue">02:00</strong>
+      </div>
+
+      <div class="hud-card hazard-card">
+        <small>ENVIRONMENT STATUS</small>
+        <strong id="stabilityText">STABLE</strong>
+        <div class="stability-track">
+          <div id="stabilityBar"></div>
+        </div>
+      </div>
+
+      <button id="pauseButton" class="pause-button">Ⅱ PAUSE</button>
+    </section>
+
+    <section class="game-area">
+      <canvas id="gameCanvas" width="1000" height="600"></canvas>
+
+      <div id="startScreen" class="overlay">
+        <div class="overlay-panel">
+          <p class="eyebrow">EMERGENCY RESPONSE MISSION</p>
+          <h2>EARTHQUAKE RESPONSE</h2>
+          <p>Locate survivors. Investigate suspicious areas. Rescue everyone before structures become too unstable.</p>
+          <button id="startButton">BEGIN MISSION</button>
+        </div>
+      </div>
+
+      <div id="pauseScreen" class="overlay hidden">
+        <div class="overlay-panel">
+          <p class="eyebrow">MISSION TEMPORARILY HALTED</p>
+          <h2>GAME PAUSED</h2>
+          <p>Your progress and environment have been preserved.</p>
+          <button id="resumeButton">RESUME</button>
+          <button id="restartButton" class="secondary-button">RESTART LEVEL</button>
+          <button id="pauseMenuButton" class="secondary-button">MAIN MENU</button>
+        </div>
+      </div>
+
+      <div id="resultScreen" class="overlay hidden">
+        <div class="overlay-panel">
+          <p class="eyebrow" id="resultEyebrow">MISSION RESULT</p>
+          <h2 id="resultTitle">LEVEL COMPLETE</h2>
+          <p id="resultDescription"></p>
+
+          <div class="result-stats">
+            <div>
+              <small>FINAL SCORE</small>
+              <strong id="finalScore">0</strong>
+            </div>
+            <div>
+              <small>SURVIVORS RESCUED</small>
+              <strong id="finalRescued">0 / 3</strong>
+            </div>
+          </div>
+
+          <button id="continueButton">NEXT LEVEL</button>
+          <button id="resultRestartButton" class="secondary-button">RESTART LEVEL</button>
+          <button id="resultMenuButton" class="secondary-button">MAIN MENU</button>
+        </div>
+      </div>
+    </section>
+
+    <footer class="game-footer">
+      <div class="instructions">
+        <strong>CONTROLS</strong>
+        <span>WASD / ARROW KEYS — MOVE</span>
+        <span>E — INVESTIGATE / RESCUE</span>
+        <span>ESC — PAUSE / RESUME</span>
+      </div>
+
+      <div class="interaction-status">
+        <strong id="hazardTitle">ENVIRONMENT STATUS</strong>
+        <span id="hazardDescription">Move carefully and search the damaged area.</span>
+      </div>
+    </footer>
+
+    <div id="gameMessage" class="game-message" aria-live="polite">
+      Locate the survivors.
+    </div>
+
+  </main>
+
+  <script src="game.js"></script>
+</body>
+</html>
+
