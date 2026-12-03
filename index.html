@@ -162,3 +162,77 @@
     <script src="game.js"></script>
 </body>
 </html>
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Earthquake Response</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="game-shell">
+    <header class="game-header">
+      <div>
+        <p class="eyebrow">EMERGENCY RESPONSE UNIT</p>
+        <h1>Earthquake Response</h1>
+      </div>
+      <div class="header-status">
+        <span id="levelDisplay">LEVEL 1</span>
+        <span id="statusDisplay">READY</span>
+      </div>
+    </header>
+
+    <section class="hud">
+      <div class="hud-item">
+        <span>Survivors</span>
+        <strong id="survivorDisplay">0 / 3</strong>
+      </div>
+      <div class="hud-item">
+        <span>Rescued</span>
+        <strong id="rescuedDisplay">0</strong>
+      </div>
+      <div class="hud-item">
+        <span>Score</span>
+        <strong id="scoreDisplay">0</strong>
+      </div>
+      <div class="hud-item">
+        <span>Building stability</span>
+        <strong id="hazardDisplay">100%</strong>
+      </div>
+    </section>
+
+    <section class="game-area">
+      <canvas id="gameCanvas" width="900" height="550"
+        aria-label="Earthquake rescue game"></canvas>
+
+      <div class="game-overlay" id="overlay">
+        <div class="overlay-card">
+          <p class="eyebrow">EMERGENCY RESPONSE</p>
+          <h2 id="overlayTitle">Earthquake Response</h2>
+          <p id="overlayMessage">
+            Find the marked suspicious areas. Approach a location,
+            press E to investigate, then press E again to confirm the rescue.
+          </p>
+          <button id="startButton">Start Rescue</button>
+        </div>
+      </div>
+    </section>
+
+    <footer class="game-footer">
+      <p><strong>Move:</strong> WASD / Arrow Keys</p>
+      <p><strong>Investigate / Rescue:</strong> E</p>
+      <p><strong>Pause:</strong> P</p>
+      <p id="messageDisplay" aria-live="polite">Ready for deployment.</p>
+    </footer>
+
+    <div class="action-bar">
+      <button id="pauseButton" type="button">Pause</button>
+      <button id="restartButton" type="button">Restart</button>
+    </div>
+  </main>
+
+  <script src="game.js"></script>
+</body>
+</html>
