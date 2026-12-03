@@ -5348,3 +5348,1371 @@ button:hover {
     padding: 23px 18px;
   }
 }
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+:root {
+  --bg: #070b11;
+  --panel: rgba(13, 20, 30, 0.86);
+  --line: rgba(255, 145, 60, 0.28);
+  --orange: #ff9b42;
+  --orange-bright: #ffc06c;
+  --red: #ff4f45;
+  --green: #56e28b;
+  --cyan: #4bdcff;
+  --yellow: #ffd45c;
+  --text: #eef5fb;
+  --muted: #8291a3;
+}
+
+body {
+  min-height: 100vh;
+  background:
+    radial-gradient(
+      circle at 50% 20%,
+      rgba(255, 100, 30, 0.08),
+      transparent 35%
+    ),
+    linear-gradient(
+      135deg,
+      #05080d,
+      #0a1018 50%,
+      #05080d
+    );
+
+  color: var(--text);
+
+  font-family:
+    Inter,
+    "Segoe UI",
+    Roboto,
+    Arial,
+    sans-serif;
+
+  overflow-x: hidden;
+}
+
+button {
+  font-family: inherit;
+}
+
+.app {
+  width: 100%;
+  min-height: 100vh;
+  padding: 14px;
+}
+
+/* =========================================================
+   GLASS
+========================================================= */
+
+.glass {
+  background: var(--panel);
+  border: 1px solid var(--line);
+
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.02) inset,
+    0 12px 35px rgba(0, 0, 0, 0.28);
+
+  backdrop-filter: blur(15px);
+}
+
+/* =========================================================
+   TOP HUD
+========================================================= */
+
+.top-hud {
+  min-height: 72px;
+
+  display: grid;
+  grid-template-columns:
+    minmax(240px, 1fr)
+    auto
+    auto
+    auto
+    auto;
+
+  align-items: center;
+
+  gap: 22px;
+
+  padding: 11px 18px;
+
+  border-radius: 10px;
+
+  margin-bottom: 12px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.brand-mark {
+  width: 40px;
+  height: 40px;
+
+  display: grid;
+  place-items: center;
+
+  border: 1px solid rgba(255, 155, 66, 0.65);
+
+  color: var(--orange-bright);
+
+  font-weight: 900;
+  font-size: 12px;
+
+  background: rgba(255, 110, 35, 0.08);
+
+  box-shadow:
+    0 0 18px rgba(255, 100, 30, 0.12);
+}
+
+.brand h1 {
+  font-size: 17px;
+  letter-spacing: 2px;
+  font-weight: 900;
+}
+
+.brand span {
+  display: block;
+
+  color: var(--muted);
+
+  font-size: 9px;
+  letter-spacing: 3px;
+
+  margin-top: 3px;
+}
+
+.label {
+  display: block;
+
+  color: var(--muted);
+
+  font-size: 8px;
+  letter-spacing: 1.7px;
+
+  font-weight: 800;
+}
+
+.mission-state {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  color: var(--orange-bright);
+
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: 1.5px;
+}
+
+.status-dot,
+.warning-dot {
+  width: 8px;
+  height: 8px;
+
+  border-radius: 50%;
+
+  background: var(--orange);
+
+  box-shadow: 0 0 12px var(--orange);
+
+  animation: pulse 1.4s infinite;
+}
+
+.top-stat strong {
+  display: block;
+
+  font-size: 19px;
+
+  margin-top: 2px;
+}
+
+.timer-stat strong {
+  color: var(--orange-bright);
+
+  font-variant-numeric: tabular-nums;
+}
+
+.score-box {
+  border-left: 1px solid rgba(255, 255, 255, 0.08);
+
+  padding-left: 22px;
+}
+
+.score-box strong {
+  display: block;
+
+  font-size: 20px;
+
+  color: var(--orange-bright);
+
+  letter-spacing: 1px;
+}
+
+/* =========================================================
+   TIMER WARNING STATES
+========================================================= */
+
+.timer-stat {
+  position: relative;
+  min-width: 72px;
+}
+
+.timer-stat.warning strong {
+  color: var(--yellow);
+  animation: timerPulse 1s infinite;
+}
+
+.timer-stat.urgent strong {
+  color: var(--orange-bright);
+  animation: timerPulse 0.65s infinite;
+}
+
+.timer-stat.critical strong {
+  color: var(--red);
+  animation: timerCritical 0.4s infinite;
+}
+
+.timer-stat.critical {
+  border-radius: 5px;
+  box-shadow: 0 0 22px rgba(255, 79, 69, 0.18);
+}
+
+@keyframes timerPulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@keyframes timerCritical {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+/* =========================================================
+   LAYOUT
+========================================================= */
+
+.game-layout {
+  display: grid;
+
+  grid-template-columns:
+    245px
+    minmax(500px, 1fr)
+    245px;
+
+  gap: 12px;
+
+  align-items: start;
+}
+
+.side-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.panel {
+  border-radius: 9px;
+  padding: 14px;
+}
+
+.panel-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  color: #cbd6e1;
+
+  font-size: 9px;
+  font-weight: 900;
+
+  letter-spacing: 1.8px;
+
+  padding-bottom: 11px;
+
+  border-bottom:
+    1px solid rgba(255, 255, 255, 0.07);
+}
+
+.panel-icon {
+  color: var(--orange);
+  font-size: 14px;
+}
+
+/* =========================================================
+   PLAYER
+========================================================= */
+
+.officer-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+
+  padding: 13px 0;
+}
+
+.officer-avatar {
+  width: 37px;
+  height: 37px;
+
+  display: grid;
+  place-items: center;
+
+  border:
+    1px solid rgba(255, 155, 66, 0.45);
+
+  background:
+    rgba(255, 130, 50, 0.08);
+
+  color: var(--orange-bright);
+
+  font-weight: 900;
+}
+
+.officer-card strong {
+  display: block;
+  font-size: 10px;
+}
+
+.officer-card small {
+  display: block;
+
+  margin-top: 4px;
+
+  color: var(--muted);
+
+  font-size: 7px;
+  letter-spacing: 1px;
+}
+
+.meter-label {
+  display: flex;
+  justify-content: space-between;
+
+  font-size: 8px;
+
+  color: var(--muted);
+
+  letter-spacing: 1px;
+}
+
+.meter-label strong {
+  color: var(--green);
+}
+
+.meter {
+  width: 100%;
+  height: 6px;
+
+  margin: 8px 0 13px;
+
+  background: #111923;
+
+  overflow: hidden;
+
+  border-radius: 4px;
+}
+
+.meter-fill {
+  width: 100%;
+  height: 100%;
+
+  background: var(--green);
+
+  box-shadow:
+    0 0 10px rgba(86, 226, 139, 0.4);
+
+  transition: width 0.3s;
+}
+
+.status-line {
+  display: flex;
+  justify-content: space-between;
+
+  gap: 8px;
+
+  margin-top: 9px;
+
+  font-size: 7px;
+
+  color: var(--muted);
+
+  letter-spacing: 1px;
+}
+
+.status-line strong {
+  color: #c8d4df;
+  font-size: 7px;
+}
+
+/* =========================================================
+   COMMUNICATION
+========================================================= */
+
+.message-list {
+  min-height: 130px;
+  max-height: 210px;
+
+  overflow: hidden;
+
+  padding-top: 8px;
+}
+
+.message {
+  padding: 7px 0;
+
+  border-bottom:
+    1px solid rgba(255, 255, 255, 0.045);
+
+  color: #8e9dad;
+
+  font-size: 8px;
+
+  line-height: 1.4;
+}
+
+.message.latest {
+  color: var(--orange-bright);
+}
+
+.message .time {
+  color: #556272;
+
+  margin-right: 7px;
+
+  font-size: 7px;
+}
+
+/* =========================================================
+   GAME
+========================================================= */
+
+.game-section {
+  min-width: 0;
+}
+
+.canvas-shell {
+  position: relative;
+
+  overflow: hidden;
+
+  border-radius: 10px;
+}
+
+canvas {
+  display: block;
+
+  width: 100%;
+  height: auto;
+
+  min-height: 400px;
+
+  background: #10161b;
+}
+
+.bottom-hud {
+  margin-top: 10px;
+
+  min-height: 60px;
+
+  border-radius: 9px;
+
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  gap: 20px;
+
+  padding: 11px 15px;
+}
+
+.hud-label {
+  display: block;
+
+  color: var(--muted);
+
+  font-size: 7px;
+
+  letter-spacing: 1.7px;
+
+  font-weight: 900;
+
+  margin-bottom: 4px;
+}
+
+.objective strong {
+  color: var(--orange-bright);
+
+  font-size: 11px;
+
+  letter-spacing: 0.8px;
+}
+
+.control-guide {
+  display: flex;
+  gap: 18px;
+
+  color: #7f8e9e;
+
+  font-size: 8px;
+
+  letter-spacing: 0.5px;
+}
+
+.control-guide b {
+  color: #d8e1e8;
+}
+
+/* =========================================================
+   EARTHQUAKE WARNING
+========================================================= */
+
+.quake-warning {
+  position: absolute;
+
+  top: 22px;
+  left: 50%;
+
+  transform: translateX(-50%);
+
+  min-width: 260px;
+
+  display: flex;
+  align-items: center;
+
+  gap: 12px;
+
+  padding: 11px 17px;
+
+  border:
+    1px solid rgba(255, 79, 69, 0.75);
+
+  background:
+    rgba(45, 10, 10, 0.86);
+
+  box-shadow:
+    0 0 30px rgba(255, 70, 50, 0.2);
+
+  z-index: 10;
+
+  animation:
+    quakeWarningPulse 0.65s infinite;
+}
+
+.quake-warning-icon {
+  width: 31px;
+  height: 31px;
+
+  display: grid;
+  place-items: center;
+
+  color: #fff;
+
+  background: rgba(255, 79, 69, 0.15);
+
+  border:
+    1px solid rgba(255, 79, 69, 0.6);
+
+  font-size: 15px;
+  font-weight: 900;
+}
+
+.quake-warning strong {
+  display: block;
+
+  color: #fff;
+
+  font-size: 9px;
+
+  letter-spacing: 1.4px;
+}
+
+.quake-warning span {
+  display: block;
+
+  margin-top: 3px;
+
+  color: #ff938c;
+
+  font-size: 7px;
+
+  letter-spacing: 1.1px;
+}
+
+@keyframes quakeWarningPulse {
+  50% {
+    box-shadow:
+      0 0 40px rgba(255, 70, 50, 0.4);
+  }
+}
+
+/* =========================================================
+   RESCUE PROMPT
+========================================================= */
+
+.rescue-prompt {
+  position: absolute;
+
+  left: 50%;
+  bottom: 72px;
+
+  transform: translateX(-50%);
+
+  min-width: 230px;
+
+  display: flex;
+  align-items: center;
+
+  gap: 12px;
+
+  padding: 11px 15px;
+
+  border:
+    1px solid rgba(255, 155, 66, 0.7);
+
+  background:
+    rgba(7, 12, 18, 0.88);
+
+  box-shadow:
+    0 0 25px rgba(255, 120, 30, 0.15);
+
+  backdrop-filter: blur(10px);
+
+  animation: promptPulse 1.2s infinite;
+
+  z-index: 8;
+}
+
+.rescue-prompt .key-hint {
+  width: 32px;
+  height: 32px;
+
+  display: grid;
+  place-items: center;
+
+  border:
+    1px solid var(--orange);
+
+  color: var(--orange-bright);
+
+  font-size: 13px;
+
+  font-weight: 900;
+}
+
+.rescue-prompt strong {
+  display: block;
+
+  color: #fff;
+
+  font-size: 9px;
+
+  letter-spacing: 1px;
+}
+
+.rescue-prompt span {
+  display: block;
+
+  color: var(--muted);
+
+  font-size: 7px;
+
+  margin-top: 4px;
+
+  letter-spacing: 1px;
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* =========================================================
+   RESCUE PROGRESS
+========================================================= */
+
+.rescue-progress {
+  position: absolute;
+
+  width: min(420px, 60%);
+
+  left: 50%;
+  bottom: 20px;
+
+  transform: translateX(-50%);
+
+  padding: 10px 13px;
+
+  background:
+    rgba(5, 9, 14, 0.9);
+
+  border:
+    1px solid rgba(86, 226, 139, 0.45);
+
+  z-index: 9;
+}
+
+.progress-header {
+  display: flex;
+  justify-content: space-between;
+
+  font-size: 8px;
+
+  font-weight: 900;
+
+  letter-spacing: 1.2px;
+
+  color: #b7c7d2;
+
+  margin-bottom: 7px;
+}
+
+.progress-header strong {
+  color: var(--green);
+}
+
+.progress-track {
+  height: 7px;
+
+  background: #111923;
+
+  overflow: hidden;
+}
+
+#rescueProgressFill {
+  width: 0%;
+  height: 100%;
+
+  background: var(--green);
+
+  box-shadow:
+    0 0 14px rgba(86, 226, 139, 0.55);
+}
+
+/* =========================================================
+   SCORE POPUPS
+========================================================= */
+
+.score-popups {
+  position: absolute;
+
+  inset: 0;
+
+  pointer-events: none;
+
+  overflow: hidden;
+
+  z-index: 15;
+}
+
+.score-popup {
+  position: absolute;
+
+  transform: translate(-50%, -50%);
+
+  color: var(--orange-bright);
+
+  font-weight: 900;
+
+  font-size: 16px;
+
+  letter-spacing: 1px;
+
+  text-shadow:
+    0 2px 10px rgba(0, 0, 0, 0.8);
+
+  animation:
+    scoreFloat 1.15s ease-out forwards;
+}
+
+.score-popup.combo {
+  color: var(--cyan);
+  font-size: 12px;
+}
+
+/* =========================================================
+   SURVIVOR HUD
+========================================================= */
+
+.survivor-counts {
+  display: grid;
+  grid-template-columns: 1fr;
+
+  gap: 6px;
+
+  margin-top: 12px;
+}
+
+.count-card {
+  padding: 9px 10px;
+
+  border:
+    1px solid rgba(255, 255, 255, 0.06);
+
+  background:
+    rgba(255, 255, 255, 0.025);
+
+  display: flex;
+  justify-content: space-between;
+
+  align-items: center;
+}
+
+.count-card span {
+  color: var(--muted);
+
+  font-size: 7px;
+
+  letter-spacing: 1.2px;
+}
+
+.count-card strong {
+  color: #dbe5ed;
+  font-size: 12px;
+}
+
+.rescued-count strong {
+  color: var(--green);
+}
+
+.survivor-list {
+  margin-top: 10px;
+}
+
+.survivor-entry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  padding: 9px 0;
+
+  border-bottom:
+    1px solid rgba(255, 255, 255, 0.05);
+}
+
+.survivor-entry span {
+  font-size: 8px;
+
+  color: #aebbc7;
+
+  font-weight: 800;
+}
+
+.survivor-entry small {
+  font-size: 7px;
+
+  color: #687687;
+}
+
+.survivor-entry.detected small {
+  color: var(--orange);
+}
+
+.survivor-entry.rescued small {
+  color: var(--green);
+}
+
+/* =========================================================
+   SCORING
+========================================================= */
+
+.score-row {
+  display: flex;
+  justify-content: space-between;
+
+  padding: 8px 0;
+
+  border-bottom:
+    1px solid rgba(255, 255, 255, 0.04);
+
+  font-size: 7px;
+
+  color: var(--muted);
+
+  letter-spacing: 1px;
+}
+
+.score-row strong {
+  color: var(--orange-bright);
+}
+
+.combo-display {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  margin-top: 12px;
+
+  padding: 10px;
+
+  border:
+    1px solid rgba(75, 220, 255, 0.18);
+
+  background:
+    rgba(75, 220, 255, 0.035);
+}
+
+.combo-display span {
+  color: #718291;
+
+  font-size: 7px;
+
+  letter-spacing: 1.2px;
+}
+
+.combo-display strong {
+  color: var(--cyan);
+
+  font-size: 15px;
+}
+
+/* =========================================================
+   WARNING PANEL
+========================================================= */
+
+.warning-panel {
+  border-color:
+    rgba(255, 79, 69, 0.24);
+}
+
+.warning-indicator {
+  display: flex;
+  align-items: center;
+
+  gap: 8px;
+
+  font-size: 8px;
+
+  letter-spacing: 1px;
+}
+
+.warning-indicator strong {
+  color: #c7d2dc;
+}
+
+.warning-panel p {
+  margin-top: 10px;
+
+  color: #8d9ba9;
+
+  font-size: 8px;
+
+  letter-spacing: 0.8px;
+}
+
+/* =========================================================
+   OVERLAYS
+========================================================= */
+
+.mission-overlay {
+  position: absolute;
+
+  inset: 0;
+
+  z-index: 20;
+
+  display: grid;
+
+  place-items: center;
+
+  background:
+    radial-gradient(
+      circle at center,
+      rgba(15, 25, 35, 0.52),
+      rgba(3, 7, 11, 0.91)
+    );
+
+  backdrop-filter: blur(5px);
+}
+
+.overlay-card {
+  width: min(580px, 88%);
+
+  padding: 34px;
+
+  border:
+    1px solid rgba(255, 155, 66, 0.35);
+
+  background:
+    rgba(8, 14, 21, 0.92);
+
+  box-shadow:
+    0 0 50px rgba(255, 100, 20, 0.08);
+
+  text-align: center;
+}
+
+.emergency-tag {
+  display: inline-flex;
+
+  align-items: center;
+
+  gap: 7px;
+
+  color: var(--orange);
+
+  font-size: 8px;
+
+  letter-spacing: 2px;
+
+  font-weight: 900;
+}
+
+.emergency-tag span {
+  width: 6px;
+  height: 6px;
+
+  background: var(--orange);
+
+  border-radius: 50%;
+
+  box-shadow: 0 0 10px var(--orange);
+
+  animation: pulse 1.2s infinite;
+}
+
+.emergency-tag.success {
+  color: var(--green);
+}
+
+.emergency-tag.success span {
+  background: var(--green);
+
+  box-shadow:
+    0 0 10px var(--green);
+}
+
+.emergency-tag.failure {
+  color: var(--red);
+}
+
+.emergency-tag.failure span {
+  background: var(--red);
+
+  box-shadow:
+    0 0 10px var(--red);
+}
+
+.overlay-card h2 {
+  margin-top: 14px;
+
+  font-size: clamp(30px, 5vw, 52px);
+
+  letter-spacing: 6px;
+
+  font-weight: 950;
+}
+
+.overlay-time {
+  margin-top: 2px;
+
+  color: var(--orange-bright);
+
+  letter-spacing: 6px;
+
+  font-size: 11px;
+
+  font-weight: 800;
+}
+
+.overlay-card p {
+  max-width: 440px;
+
+  margin: 20px auto;
+
+  color: #8d9ba9;
+
+  font-size: 11px;
+
+  line-height: 1.7;
+}
+
+.briefing {
+  display: grid;
+
+  grid-template-columns: 1fr 1fr;
+
+  gap: 8px;
+
+  margin: 20px 0;
+
+  text-align: left;
+}
+
+.briefing > div {
+  padding: 10px;
+
+  border:
+    1px solid rgba(255, 255, 255, 0.07);
+}
+
+.briefing span {
+  display: block;
+
+  color: #657486;
+
+  font-size: 7px;
+
+  letter-spacing: 1.4px;
+
+  margin-bottom: 5px;
+}
+
+.briefing strong {
+  font-size: 8px;
+
+  color: #cbd6df;
+
+  line-height: 1.4;
+}
+
+button {
+  border:
+    1px solid var(--orange);
+
+  background:
+    rgba(255, 130, 40, 0.1);
+
+  color: var(--orange-bright);
+
+  padding: 13px 28px;
+
+  font-size: 9px;
+
+  font-weight: 900;
+
+  letter-spacing: 1.8px;
+
+  cursor: pointer;
+
+  transition:
+    background 0.2s,
+    box-shadow 0.2s,
+    transform 0.2s;
+}
+
+button:hover {
+  background:
+    rgba(255, 130, 40, 0.2);
+
+  box-shadow:
+    0 0 22px rgba(255, 130, 40, 0.16);
+
+  transform: translateY(-1px);
+}
+
+.final-score {
+  margin: 15px 0 20px;
+
+  color: var(--orange-bright);
+
+  font-size: 42px;
+
+  font-weight: 950;
+
+  letter-spacing: 3px;
+
+  text-shadow:
+    0 0 20px rgba(255, 155, 66, 0.25);
+}
+
+.result-stats {
+  display: grid;
+
+  grid-template-columns: 1fr 1fr;
+
+  gap: 8px;
+
+  margin-bottom: 22px;
+}
+
+.result-stats div {
+  padding: 12px;
+
+  border:
+    1px solid rgba(255, 255, 255, 0.06);
+}
+
+.result-stats span {
+  display: block;
+
+  color: #667586;
+
+  font-size: 7px;
+
+  letter-spacing: 1.2px;
+}
+
+.result-stats strong {
+  display: block;
+
+  margin-top: 5px;
+
+  color: #dbe5ec;
+
+  font-size: 15px;
+}
+
+/* =========================================================
+   ANIMATION
+========================================================= */
+
+@keyframes pulse {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  50% {
+    opacity: 0.45;
+    transform: scale(0.72);
+  }
+}
+
+@keyframes promptPulse {
+  0%, 100% {
+    box-shadow:
+      0 0 25px rgba(255, 120, 30, 0.12);
+  }
+
+  50% {
+    box-shadow:
+      0 0 35px rgba(255, 120, 30, 0.25);
+  }
+}
+
+@keyframes scoreFloat {
+  0% {
+    opacity: 0;
+
+    transform:
+      translate(-50%, -35%)
+      scale(0.8);
+  }
+
+  15% {
+    opacity: 1;
+
+    transform:
+      translate(-50%, -50%)
+      scale(1);
+  }
+
+  100% {
+    opacity: 0;
+
+    transform:
+      translate(-50%, -125%)
+      scale(1.05);
+  }
+}
+
+/* =========================================================
+   RESPONSIVE
+========================================================= */
+
+@media (max-width: 1150px) {
+
+  .game-layout {
+    grid-template-columns:
+      205px
+      minmax(450px, 1fr)
+      205px;
+  }
+
+  .top-hud {
+    gap: 14px;
+  }
+}
+
+@media (max-width: 900px) {
+
+  .game-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .side-panel {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .game-section {
+    order: -1;
+  }
+
+  .top-hud {
+    grid-template-columns:
+      1fr auto auto;
+  }
+
+  .top-hud .mission-state {
+    display: none;
+  }
+
+  .score-box {
+    padding-left: 10px;
+  }
+}
+
+@media (max-width: 650px) {
+
+  .app {
+    padding: 7px;
+  }
+
+  .top-hud {
+    grid-template-columns: 1fr auto;
+
+    padding: 9px;
+  }
+
+  .top-stat:nth-of-type(1) {
+    display: none;
+  }
+
+  .brand h1 {
+    font-size: 14px;
+  }
+
+  .score-box {
+    display: none;
+  }
+
+  .side-panel {
+    grid-template-columns: 1fr;
+  }
+
+  canvas {
+    min-height: 300px;
+  }
+
+  .bottom-hud {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .control-guide {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .briefing {
+    grid-template-columns: 1fr;
+  }
+
+  .overlay-card {
+    padding: 23px 18px;
+  }
+
+  .quake-warning {
+    min-width: 220px;
+  }
+}

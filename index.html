@@ -1606,3 +1606,320 @@
   </div>
 </body>
 </html>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#070b11" />
+  <title>QUAKE RESCUE — 72 SECONDS</title>
+  <link rel="stylesheet" href="style.css" />
+  <script src="script.js" defer></script>
+</head>
+
+<body>
+<div class="app">
+
+  <!-- TOP COMMAND HUD -->
+  <header class="top-hud glass">
+
+    <div class="brand">
+      <div class="brand-mark">QR</div>
+      <div>
+        <h1>QUAKE RESCUE</h1>
+        <span>72 SECONDS</span>
+      </div>
+    </div>
+
+    <div class="mission-state">
+      <span class="status-dot"></span>
+      <span id="missionStatus">STANDBY</span>
+    </div>
+
+    <div class="top-stat">
+      <span class="label">LEVEL</span>
+      <strong id="levelDisplay">01</strong>
+    </div>
+
+    <div class="top-stat timer-stat" id="timerBox">
+      <span class="label">TIME</span>
+      <strong id="timerDisplay">01:12</strong>
+    </div>
+
+    <div class="score-box">
+      <span class="label">SCORE</span>
+      <strong id="scoreDisplay">000000</strong>
+    </div>
+
+  </header>
+
+  <main class="game-layout">
+
+    <!-- LEFT HUD -->
+    <aside class="side-panel left-panel">
+
+      <section class="panel glass">
+        <div class="panel-heading">
+          <span class="panel-icon">◈</span>
+          PLAYER STATUS
+        </div>
+
+        <div class="officer-card">
+          <div class="officer-avatar">R</div>
+          <div>
+            <strong>RESCUE OFFICER</strong>
+            <small>FIELD RESPONSE UNIT</small>
+          </div>
+        </div>
+
+        <div class="meter-label">
+          <span>HEALTH / STABILITY</span>
+          <strong id="healthText">100%</strong>
+        </div>
+
+        <div class="meter">
+          <div id="healthBar" class="meter-fill"></div>
+        </div>
+
+        <div class="status-line">
+          <span>ROLE</span>
+          <strong>SEARCH &amp; RESCUE</strong>
+        </div>
+
+        <div class="status-line">
+          <span>MODE</span>
+          <strong id="playerMode">STANDBY</strong>
+        </div>
+      </section>
+
+      <section class="panel glass communication">
+        <div class="panel-heading">
+          <span class="panel-icon">▣</span>
+          EMERGENCY COMMS
+        </div>
+
+        <div id="messageList" class="message-list"></div>
+      </section>
+
+    </aside>
+
+    <!-- GAME -->
+    <section class="game-section">
+
+      <div class="canvas-shell glass" id="canvasShell">
+
+        <canvas id="gameCanvas" width="1200" height="700"></canvas>
+
+        <!-- EARTHQUAKE WARNING -->
+        <div id="quakeWarning" class="quake-warning hidden">
+          <div class="quake-warning-icon">⚠</div>
+          <div>
+            <strong>AFTERSHOCK DETECTED</strong>
+            <span id="quakeIntensityText">INTENSITY: LOW</span>
+          </div>
+        </div>
+
+        <!-- RESCUE PROMPT -->
+        <div id="rescuePrompt" class="rescue-prompt hidden">
+          <div class="key-hint">E</div>
+          <div>
+            <strong>HOLD E TO RESCUE</strong>
+            <span id="rescueTarget">SURVIVOR</span>
+          </div>
+        </div>
+
+        <!-- RESCUE PROGRESS -->
+        <div id="rescueProgress" class="rescue-progress hidden">
+          <div class="progress-header">
+            <span>RESCUE IN PROGRESS</span>
+            <strong id="rescuePercent">0%</strong>
+          </div>
+
+          <div class="progress-track">
+            <div id="rescueProgressFill"></div>
+          </div>
+        </div>
+
+        <!-- SCORE POPUPS -->
+        <div id="scorePopups" class="score-popups"></div>
+
+        <!-- START SCREEN -->
+        <div id="missionOverlay" class="mission-overlay">
+
+          <div class="overlay-card">
+
+            <div class="emergency-tag">
+              <span></span>
+              EMERGENCY RESPONSE
+            </div>
+
+            <h2>QUAKE RESCUE</h2>
+            <div class="overlay-time">72 SECONDS</div>
+
+            <p>
+              Locate trapped survivors, rescue them safely,
+              and reach the emergency exit before time expires.
+            </p>
+
+            <div class="briefing">
+              <div>
+                <span>OBJECTIVE</span>
+                <strong>LOCATE &amp; RESCUE 3 SURVIVORS</strong>
+              </div>
+
+              <div>
+                <span>CONTROL</span>
+                <strong>WASD / ARROWS · MOVE &nbsp; | &nbsp; HOLD E · RESCUE</strong>
+              </div>
+            </div>
+
+            <button id="startButton">START MISSION</button>
+
+          </div>
+        </div>
+
+        <!-- END SCREEN -->
+        <div id="completeOverlay" class="mission-overlay hidden">
+
+          <div class="overlay-card result-card">
+
+            <div id="resultTag" class="emergency-tag success">
+              <span></span>
+              MISSION COMPLETE
+            </div>
+
+            <h2 id="resultTitle">SAFE EVACUATION</h2>
+
+            <div class="final-score" id="finalScore">
+              000000
+            </div>
+
+            <div class="result-stats">
+
+              <div>
+                <span>SURVIVORS</span>
+                <strong id="finalSurvivors">0 / 3</strong>
+              </div>
+
+              <div>
+                <span>RESCUE COMBO</span>
+                <strong id="finalCombo">x1</strong>
+              </div>
+
+            </div>
+
+            <button id="restartButton">
+              RESTART MISSION
+            </button>
+
+          </div>
+        </div>
+
+      </div>
+
+      <!-- BOTTOM HUD -->
+      <div class="bottom-hud glass">
+
+        <div class="objective">
+          <span class="hud-label">CURRENT OBJECTIVE</span>
+          <strong id="objectiveText">
+            LOCATE SURVIVORS
+          </strong>
+        </div>
+
+        <div class="control-guide">
+          <span><b>WASD</b> / <b>ARROWS</b> MOVE</span>
+          <span><b>E</b> HOLD TO RESCUE</span>
+        </div>
+
+      </div>
+
+    </section>
+
+    <!-- RIGHT HUD -->
+    <aside class="side-panel right-panel">
+
+      <section class="panel glass survivors-panel">
+
+        <div class="panel-heading">
+          <span class="panel-icon">♥</span>
+          SURVIVORS
+        </div>
+
+        <div class="survivor-counts">
+
+          <div class="count-card">
+            <span>FOUND</span>
+            <strong id="foundCount">0/3</strong>
+          </div>
+
+          <div class="count-card rescued-count">
+            <span>RESCUED</span>
+            <strong id="rescuedCount">0/3</strong>
+          </div>
+
+          <div class="count-card">
+            <span>REMAINING</span>
+            <strong id="remainingCount">3</strong>
+          </div>
+
+        </div>
+
+        <div id="survivorList" class="survivor-list"></div>
+
+      </section>
+
+      <section class="panel glass scoring-panel">
+
+        <div class="panel-heading">
+          <span class="panel-icon">★</span>
+          RESPONSE SCORE
+        </div>
+
+        <div class="score-row">
+          <span>DISCOVERY</span>
+          <strong>+50</strong>
+        </div>
+
+        <div class="score-row">
+          <span>RESCUE</span>
+          <strong>+500</strong>
+        </div>
+
+        <div class="score-row">
+          <span>FAST BONUS</span>
+          <strong>+250</strong>
+        </div>
+
+        <div class="score-row">
+          <span>SAFE EXIT</span>
+          <strong>+1000</strong>
+        </div>
+
+        <div class="combo-display">
+          <span>RESCUE COMBO</span>
+          <strong id="comboDisplay">x1</strong>
+        </div>
+
+      </section>
+
+      <section class="panel glass warning-panel">
+
+        <div class="warning-indicator">
+          <span class="warning-dot"></span>
+          <strong>BUILDING STATUS</strong>
+        </div>
+
+        <p id="buildingStatus">
+          BUILDING INSTABILITY: LOW
+        </p>
+
+      </section>
+
+    </aside>
+
+  </main>
+
+</div>
+</body>
+</html>
